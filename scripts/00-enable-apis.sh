@@ -19,9 +19,9 @@ APIS=(
   iam.googleapis.com                   # сервисные аккаунты
 )
 
-# Убираем комментарии из массива (bash их и так отбрасывает) и включаем одним вызовом.
+# Один вызов на весь список (комментарии внутри массива bash отбрасывает сам).
 gcloud services enable "${APIS[@]}" --project="${PROJECT_ID}"
 
 echo ">> Включённые API из списка:"
 gcloud services list --enabled --project="${PROJECT_ID}" --format='value(config.name)' \
-  | grep -E "$(IFS='|'; echo "${APIS[*]}")" | sort
+  | grep -xE "$(IFS='|'; echo "${APIS[*]}")" | sort
