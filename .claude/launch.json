@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "adk-web",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": ["run", "--directory", "agent", "adk", "web", "--port", "8000", "--no-reload"],
+      "port": 8000
+    }
+  ]
+}

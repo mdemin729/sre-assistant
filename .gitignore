@@ -2,16 +2,17 @@
 .venv/
 __pycache__/
 *.pyc
+
+# ADK dev UI local storage (SQLite sessions, artifacts)
 .adk/
 
-# Локальные настройки и секреты (в git не попадают)
+# Local settings and secrets (never committed)
 .env
 *.local
-scripts/env.local.sh
 *.json.key
 *credentials*.json
 
-# Прочее
+# Misc
 .idea/
 .vscode/
 *.log

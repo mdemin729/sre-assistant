@@ -1,44 +1,50 @@
-# SRE-ассистент на Gemini Enterprise Agent Platform — правила работы
+# SRE assistant on Gemini Enterprise Agent Platform — working rules
 
-Демо-проект для оценки платформы Google Cloud вокруг агента (развёртывание, сессии,
-трейсы, аудит, память, MCP). Описание сценария — в `README.md`. Отвечать по-русски.
+A demo project to evaluate the Google Cloud platform *around* an agent (deployment,
+sessions, traces, audit, memory, MCP). The scenario is described in `README.md`.
 
-Владелец: Максим, senior-разработчик (Java/Scala/C#), с Python знаком поверхностно.
+Owner: Maksim, senior developer (Java/Scala/C#), only superficially familiar with Python.
 
-## Принцип
+## Language
 
-Максимум работы выполняет Google Cloud. Сторонние сервисы не используем. Библиотеки —
-только от Google (ADK, Agent Platform SDK) и их зависимости. Никаких LangChain,
-Langfuse, собственных хранилищ.
+- **Chat with the owner: Russian.**
+- **Everything in the repository: English** — code, comments, docs, commit messages.
+- Project code is Python (agent, patient, web). Infra scripts are bash calling gcloud.
 
-## Правила
+## Principle
 
-1. **Не полагаться на память о продуктах Google.** Перед каждым этапом сверяться с
-   актуальной документацией (ссылки ниже). Если документация расходится с планом —
-   права документация; расхождение записать в `docs/FINDINGS.md`.
-2. **Аутентификация только через gcloud и ADC.** Не создавать ключи сервисных
-   аккаунтов, не писать токены и секреты в файлы и в git.
-3. **Перед первой изменяющей командой** показать `gcloud config list` и
-   `gcloud projects describe <id>` и дождаться подтверждения проекта. Все команды —
-   только в этом проекте.
-4. **Минимальные права.** Отдельные сервисные аккаунты (или Agent Identity) для агента
-   и веб-чата: только чтение логов/метрик и вызов агента. Каждую выданную роль
-   записывать в `docs/IAM.md` с объяснением.
-5. **Инфраструктура как скрипты.** Всё, что делается через gcloud, — идемпотентные
-   скрипты в `scripts/` (`00-enable-apis.sh`, `10-deploy-patient.sh`, ...). Без Terraform.
-   Общие переменные — в `scripts/env.sh`.
-6. **Останавливаться после каждого этапа:** что сделано, как проверить руками, что
-   посмотреть в консоли (прямые ссылки). Продолжать после «дальше».
-7. **Стоимость.** Недорогая актуальная модель Gemini из документации, минимальные
-   размеры Cloud Run, scale-to-zero. О ресурсах с постоянной оплатой предупреждать.
-8. **Preview / недоступно в регионе / требует отдельного включения** — не обходить
-   сторонними средствами: записать в `docs/FINDINGS.md` и спросить.
-9. **Код простой и читаемый**, с комментариями там, где поведение ADK неочевидно для
-   человека с опытом Java. Коммит после каждого этапа.
-10. Агент работает **только на чтение**: ничего не чинит и не меняет в проекте.
-11. `scripts/99-teardown.sh` не запускать без прямой команды.
+Google Cloud does as much of the work as possible. No third-party services. Libraries
+only from Google (ADK, Agent Platform SDK) plus their transitive dependencies. No
+LangChain, Langfuse, custom stores, etc.
 
-## Документация
+## Rules
+
+1. **Do not rely on memory about Google products.** Check the current documentation
+   (links below) before each stage. If the docs disagree with the plan, the docs win;
+   record the discrepancy in `docs/FINDINGS.md`.
+2. **Authentication only via gcloud and ADC.** Never create service account keys, never
+   write tokens or secrets to files or git.
+3. **Before the first mutating command** show `gcloud config list` and
+   `gcloud projects describe <id>` and wait for confirmation. All commands run only in
+   that project. (Confirmed on 2026-12-12: `sre-agent-517521`.)
+4. **Least privilege.** Separate service accounts (or Agent Identity) for the agent and
+   the web chat: read-only logs/metrics and agent invocation only. Record every granted
+   role in `docs/IAM.md` with the reason.
+5. **Infrastructure as scripts.** Everything done through gcloud lives in idempotent
+   scripts under `scripts/` (`00-enable-apis.sh`, `10-deploy-patient.sh`, ...). No
+   Terraform. Shared variables are in `scripts/env.sh`.
+6. **Stop after each stage:** what was done, how to verify by hand, what to look at in
+   the console (direct links). Continue after the owner says "дальше".
+7. **Cost.** A cheap current Gemini model from the docs, minimal Cloud Run sizes,
+   scale-to-zero. Warn before creating anything with a standing charge.
+8. **Preview / unavailable in region / needs separate enablement** — do not work around
+   it with third-party tools: record in `docs/FINDINGS.md` and ask.
+9. **Simple, readable code**, with comments where ADK behaviour is non-obvious to
+   someone with a Java background. Commit after each stage.
+10. The agent is **read-only**: it never fixes or changes anything in the project.
+11. Never run `scripts/99-teardown.sh` without an explicit command.
+
+## Documentation
 
 - https://docs.cloud.google.com/gemini-enterprise-agent-platform/build/runtime/quickstart-adk
 - https://adk.dev/deploy/agent-runtime/deploy/
@@ -46,15 +52,16 @@ Langfuse, собственных хранилищ.
 - https://docs.cloud.google.com/gemini-enterprise-agent-platform/optimize/observability/traces
 - https://docs.cloud.google.com/logging/docs/use-logging-mcp
 - https://docs.cloud.google.com/monitoring/docs/use-monitoring-mcp
-- Регионы: https://docs.cloud.google.com/gemini/platform/resources/agent-locations
+- Locations: https://docs.cloud.google.com/gemini/platform/resources/agent-locations
 - Sessions: https://docs.cloud.google.com/gemini/platform/scale/sessions
 - Memory Bank: https://docs.cloud.google.com/gemini/platform/scale/memory-bank
 - Agent Identity: https://docs.cloud.google.com/gemini/platform/scale/runtime/agent-identity
+- ADK: https://adk.dev/get-started/python/ , https://adk.dev/runtime/web-interface/
 
-## Этапы
+## Stages
 
-0 подготовка · 1 агент локально · 2 развёртывание в Agent Runtime · 3 «пациент» и
-нагрузка · 4 MCP Logging/Monitoring · 5 Sessions и Memory Bank · 6 веб-чат ·
-7 экскурсия по аудиту (`docs/TOUR.md`) · 8 итоги и уборка.
+0 preparation · 1 local agent · 2 deploy to Agent Runtime · 3 patient and load ·
+4 Logging/Monitoring MCP · 5 Sessions and Memory Bank · 6 web chat ·
+7 audit and observability tour (`docs/TOUR.md`) · 8 wrap-up and teardown.
 
-Текущее состояние вести в `README.md` (раздел «Статус»).
+Current progress is tracked in `README.md` ("Status").

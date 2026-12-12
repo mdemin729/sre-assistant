@@ -1,57 +1,69 @@
-# SRE-ассистент на Gemini Enterprise Agent Platform
+# SRE assistant on Gemini Enterprise Agent Platform
 
-Демонстрационный проект для оценки возможностей Google Cloud для агентских систем.
-Важен не сам агент, а платформа вокруг него: развёртывание в управляемой среде,
-сессии, трейсы и журналы, аудит, долговременная память, подключение данных через MCP.
+A demo project to evaluate what Google Cloud offers for agentic systems. The agent
+itself is not the point; the platform around it is: deployment to a managed runtime,
+sessions, traces and logs, audit, long-term memory, and data sources connected via MCP.
 
-## Сценарий
+## Scenario
 
-Чат, в котором можно спросить о состоянии демонстрационного сервиса; агент отвечает,
-опираясь на реальные логи и метрики этого же проекта.
+A chat where you ask about the state of a demo service, and the agent answers using
+real logs and metrics from the same project.
 
-| Компонент | Где | Что делает |
+| Component | Where | What it does |
 |---|---|---|
-| `patient/` | Cloud Run | HTTP-сервис с `/ok`, `/slow`, `/error` и `POST /fault?mode=errors\|latency\|off`; пишет JSON-логи |
-| Генератор нагрузки | Cloud Scheduler | Раз в минуту дёргает эндпоинты «пациента» |
-| `agent/` | Agent Runtime | ADK-агент (Python): MCP Cloud Logging, MCP Cloud Monitoring, поиск по ранбукам, Sessions, Memory Bank. Только чтение |
-| `web/` | Cloud Run (приватный) | Одна HTML-страница + бэкенд-прокси к агенту; открывается через `gcloud run services proxy` |
-| `scripts/ask.sh` | локально | Вопрос агенту через REST API и `curl` |
+| `patient/` | Cloud Run | HTTP service with `/ok`, `/slow`, `/error` and `POST /fault?mode=errors\|latency\|off`; writes JSON logs |
+| Load generator | Cloud Scheduler | Hits the patient's endpoints once a minute |
+| `agent/` | Agent Runtime | ADK agent (Python): Cloud Logging MCP, Cloud Monitoring MCP, runbook search, Sessions, Memory Bank. Read-only |
+| `web/` | Cloud Run (private) | One HTML page + a backend proxying to the agent; opened via `gcloud run services proxy` |
+| `scripts/ask.sh` | local | Asks the agent through the REST API with `curl` |
 
-Демонстрация: включить сбой `errors` → спросить «что происходит с patient?» → агент
-находит всплеск 5xx, сверяется с ранбуком, предлагает действия → выключить сбой,
-попросить сохранить вывод → в новой сессии спросить «были ли похожие инциденты?» и
-получить ответ из Memory Bank.
+Demo flow: turn on the `errors` fault → ask "what is going on with patient?" → the
+agent finds the 5xx spike, checks the runbook, suggests actions → turn the fault off,
+ask it to save the conclusion → in a new session ask "have we seen similar incidents?"
+and get the answer from Memory Bank.
 
-## Структура
+## Layout
 
 ```
-agent/      ADK-агент и ранбуки
-patient/    сервис-«пациент»
-web/        веб-чат
-scripts/    идемпотентные скрипты gcloud (00-..., 10-..., 99-teardown.sh)
-docs/       FINDINGS.md (наблюдения), IAM.md (выданные роли), TOUR.md (экскурсия)
+agent/      ADK agent (package `sre_assistant`) and its runbooks
+patient/    the patient service
+web/        the web chat
+scripts/    idempotent gcloud scripts (00-..., 10-..., 99-teardown.sh)
+docs/       FINDINGS.md (observations), IAM.md (granted roles), TOUR.md (the tour)
 ```
 
-## Настройка
+## Setup
 
-Все скрипты читают `scripts/env.sh`. Проект берётся из `gcloud config`, регион по
-умолчанию `us-central1`. Скрипты написаны на bash (на Windows — Git Bash).
+All scripts source `scripts/env.sh`. The project comes from `gcloud config`, the
+region defaults to `us-central1`. Scripts are bash (on Windows use Git Bash).
 
 ```bash
 gcloud auth login
 gcloud auth application-default login
 gcloud config set project <PROJECT_ID>
+gcloud auth application-default set-quota-project <PROJECT_ID>
 bash scripts/00-enable-apis.sh
 ```
 
-## Статус
+## Run the agent locally
 
-- [x] Этап 0. Подготовка — проект `sre-agent-517521`, регион `us-central1`, API включены
-- [ ] Этап 1. Агент локально
-- [ ] Этап 2. Развёртывание в Agent Runtime
-- [ ] Этап 3. «Пациент» и нагрузка
-- [ ] Этап 4. MCP Logging / Monitoring
-- [ ] Этап 5. Sessions и Memory Bank
-- [ ] Этап 6. Веб-чат
-- [ ] Этап 7. Экскурсия по аудиту и наблюдаемости
-- [ ] Этап 8. Итоги и уборка
+```bash
+cd agent
+cp sre_assistant/.env.example sre_assistant/.env   # then set your project id
+uv sync
+uv run adk web --port 8000                         # open http://localhost:8000
+```
+
+`adk web` must be started from `agent/` (the parent of the `sre_assistant` package).
+
+## Status
+
+- [x] Stage 0. Preparation — project `sre-agent-517521`, region `us-central1`, APIs enabled
+- [x] Stage 1. Local agent with runbook search
+- [ ] Stage 2. Deploy to Agent Runtime
+- [ ] Stage 3. Patient and load
+- [ ] Stage 4. Logging / Monitoring MCP
+- [ ] Stage 5. Sessions and Memory Bank
+- [ ] Stage 6. Web chat
+- [ ] Stage 7. Audit and observability tour
+- [ ] Stage 8. Wrap-up and teardown

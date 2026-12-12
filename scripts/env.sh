@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
-# Общие переменные для всех скриптов. Подключается так:  source "$(dirname "$0")/env.sh"
-# Секретов здесь нет и быть не должно.
+# Shared variables for all scripts. Usage:  source "$(dirname "$0")/env.sh"
+# There are no secrets here and there must never be.
 
 set -euo pipefail
 
-# Проект берём из активной конфигурации gcloud, чтобы не хранить его в git.
-# Переопределить можно переменной окружения PROJECT_ID.
+# The project comes from the active gcloud configuration so it is not hard-coded in git.
+# Override with the PROJECT_ID environment variable.
 PROJECT_ID="${PROJECT_ID:-$(gcloud config get-value project 2>/dev/null)}"
 if [[ -z "${PROJECT_ID}" || "${PROJECT_ID}" == "(unset)" ]]; then
-  echo "Не задан проект: выполните 'gcloud config set project <ID>' или задайте PROJECT_ID" >&2
+  echo "No project set: run 'gcloud config set project <ID>' or export PROJECT_ID" >&2
   exit 1
 fi
 
-# us-central1: по таблице регионов поддерживает Agent Runtime, Sessions и Memory Bank.
+# us-central1 supports Agent Runtime, Sessions and Memory Bank (see the locations page).
 REGION="${REGION:-us-central1}"
 
 PROJECT_NUMBER="$(gcloud projects describe "${PROJECT_ID}" --format='value(projectNumber)')"
 
 export PROJECT_ID REGION PROJECT_NUMBER
-echo ">> проект=${PROJECT_ID} (${PROJECT_NUMBER}), регион=${REGION}" >&2
+echo ">> project=${PROJECT_ID} (${PROJECT_NUMBER}), region=${REGION}" >&2

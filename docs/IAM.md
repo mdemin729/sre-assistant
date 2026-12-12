@@ -1,12 +1,14 @@
-# Выданные роли IAM
+# Granted IAM roles
 
-Каждая роль, выданная скриптами проекта, записывается сюда: кому, что, зачем, каким скриптом.
+Every role granted by this project's scripts is recorded here: to whom, what, why, and
+by which script.
 
-| Принципал | Роль | Область | Зачем | Скрипт |
+| Principal | Role | Scope | Why | Script |
 |---|---|---|---|---|
-| _пока ничего не выдано_ | | | | |
+| _nothing granted yet_ | | | | |
 
-## Что нужно мне самому (пользователю, запускающему скрипты)
+## What the human running the scripts needs
 
-По документации quickstart: `roles/aiplatform.user` и `roles/storage.admin` на проект,
-плюс `roles/serviceusage.serviceUsageAdmin` для включения API. У владельца проекта всё это уже есть.
+Per the quickstart: `roles/aiplatform.user` and `roles/storage.admin` on the project,
+plus `roles/serviceusage.serviceUsageAdmin` to enable APIs. A project owner already has
+all of these.
