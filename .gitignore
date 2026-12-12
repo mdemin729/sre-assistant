@@ -1,0 +1,17 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.adk/
+
+# Локальные настройки и секреты (в git не попадают)
+.env
+*.local
+scripts/env.local.sh
+*.json.key
+*credentials*.json
+
+# Прочее
+.idea/
+.vscode/
+*.log
