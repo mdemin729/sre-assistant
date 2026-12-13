@@ -139,3 +139,54 @@ what is awkward goes here. The final summary is written in stage 8.
   and `patient-<hash>-uc.a.run.app`); both work.
 - **Load:** `/ok` and `/slow` every minute, `/error` every 10 minutes — three Cloud
   Scheduler jobs, which is exactly the free allowance per billing account.
+
+## Stage 4 (docs read on 2026-12-12)
+
+Decision: the agent uses **Agent Identity** (owner's choice), not a service account.
+
+### What worked
+
+- **Viewer roles are enough for the MCP servers.** The docs require `roles/logging.admin`
+  and `roles/monitoring.admin`; the agent works with `roles/mcp.toolUser` +
+  `roles/logging.viewer` + `roles/monitoring.viewer`. (Not tested: whether
+  `roles/mcp.toolUser` can be dropped too.) Every tool on both servers is marked read-only.
+- **An existing agent can be switched to Agent Identity in place** — the docs do not say
+  so. Adding `"identity_type": "AGENT_IDENTITY"` to `.agent_engine_config.json` and
+  redeploying kept the same resource ID; `spec.effectiveIdentity` changed from the
+  shared service agent to `agents.global.org-<ORG>.system.id.goog/resources/aiplatform/...`.
+- The MCP servers need no enabling beyond their APIs, and `tools/list` needs no auth.
+
+### Problems
+
+1. **Agent Identity + MCP fails with 401 out of the box, and no doc explains why.**
+   Agent Identity tokens are bound to the agent's X.509 certificate and are accepted
+   only over mutual TLS on the `*.mtls.googleapis.com` hosts. ADK does set up the mTLS
+   channel automatically for `McpToolset`, but keeps talking to the plain host
+   (`logging.googleapis.com`), where the bound token is rejected with
+   `401 Unauthorized`. The fix is to use `https://logging.mtls.googleapis.com/mcp` and
+   `https://monitoring.mtls.googleapis.com/mcp` when running in Agent Runtime
+   (see `cloud_tools.py`). The docs only mention `*.googleapis.com/mcp`; the mTLS host
+   rule was found in an ADK source comment. The documented alternative is to opt out of
+   token binding, which the docs "strongly discourage" — not used.
+2. **Errors are opaque.** The model (and the event stream) only sees
+   `MCP tool execution failed: Server returned an error response`; the HTTP status is
+   only in the agent's logs in Cloud Logging. Without roles and with the wrong host the
+   symptom is identical.
+3. **No ADK sample for Google's own MCP servers.** Neither adk.dev nor the Logging /
+   Monitoring pages show how to authenticate `McpToolset` with ADC; we use
+   `header_provider` to attach a fresh token.
+4. **`x-goog-user-project`** is needed with user credentials locally but must not be
+   sent by the agent identity (it would need `serviceusage.serviceUsageConsumer`).
+5. **Project ID vs number.** In Agent Runtime `GOOGLE_CLOUD_PROJECT` is the project
+   *number*; locally it is the ID. Both work in resource names.
+6. **The agent identity's v1beta1 fields** (`identityType`, the identity principal) are
+   only returned by the `v1beta1` API. Agent Identity itself is not labelled Preview
+   on the pages read.
+7. **`google-adk[mcp]`** must be listed in the agent's own `requirements.txt`; the
+   file ADK generates by default has no MCP client.
+
+### Model quality note
+
+`gemini-3.5-flash-lite` finds the fault and the right runbook, but is loose with
+numbers ("100% of requests fail" from a sample of log entries). Good enough for the
+demo; a larger model would be the first thing to change for real use.

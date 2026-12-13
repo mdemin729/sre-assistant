@@ -5,7 +5,8 @@ description = "Read-only SRE assistant built with Google ADK"
 requires-python = ">=3.10"
 dependencies = [
     # ADK itself: agent classes, the `adk` CLI and the dev UI.
-    "google-adk",
+    # The [mcp] extra adds the MCP client used for the remote Logging/Monitoring servers.
+    "google-adk[mcp]",
     # Agent Platform SDK: used by `adk deploy agent_engine` and to call the deployed agent.
     "google-cloud-agentplatform>=2.2",
 ]

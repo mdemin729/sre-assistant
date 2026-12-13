@@ -71,6 +71,7 @@ uv run adk web --port 8000                         # open http://localhost:8000
 
 ```bash
 bash scripts/20-deploy-agent.sh                      # create or update (about 6 minutes)
+bash scripts/21-grant-agent-roles.sh                 # read-only roles for the agent's identity
 bash scripts/ask.sh "What should I check when 5xx spikes?"          # REST + curl
 bash scripts/ask.sh "And how do I roll back?" <SESSION_ID>          # continue a session
 uv run --directory agent python ../scripts/ask_sdk.py "..."         # Python SDK
@@ -90,7 +91,7 @@ bash scripts/fault.sh errors          # or: latency | off | (no argument = show 
 - [x] Stage 1. Local agent with runbook search
 - [x] Stage 2. Deploy to Agent Runtime — `scripts/20-deploy-agent.sh`, `scripts/ask.sh`, `scripts/ask_sdk.py`
 - [x] Stage 3. Patient and load — `scripts/10-deploy-patient.sh`, `scripts/11-setup-load.sh`, `scripts/fault.sh`
-- [ ] Stage 4. Logging / Monitoring MCP
+- [x] Stage 4. Logging / Monitoring MCP — Agent Identity with viewer roles, `scripts/21-grant-agent-roles.sh`
 - [ ] Stage 5. Sessions and Memory Bank
 - [ ] Stage 6. Web chat
 - [ ] Stage 7. Audit and observability tour

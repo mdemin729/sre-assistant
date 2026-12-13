@@ -1,5 +1,6 @@
 {
   "description": "Read-only SRE assistant for the patient service (demo)",
+  "identity_type": "AGENT_IDENTITY",
   "min_instances": 0,
   "max_instances": 1,
   "resource_limits": {"cpu": "1", "memory": "2Gi"}

@@ -1,0 +1,3 @@
+# Installed into the agent container in Agent Runtime (adk deploy picks this file up).
+# Keep the ADK version in sync with agent/pyproject.toml / uv.lock.
+google-adk[mcp]==2.16.1

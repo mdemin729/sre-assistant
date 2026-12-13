@@ -4,6 +4,7 @@
 #   scripts/ask.sh "What should I check when 5xx spikes?"
 #   scripts/ask.sh "And how do I roll back?" SESSION_ID     # continue a session
 #   RAW=1 scripts/ask.sh "..."                              # print the raw event stream
+#   VERBOSE=1 scripts/ask.sh "..."                          # full tool arguments and results
 #
 # The caller identity is whoever `gcloud auth print-access-token` belongs to; that is
 # what shows up in audit logs. `user_id` is a free-form label stored on the session.
@@ -49,26 +50,4 @@ if [[ -n "${RAW:-}" ]]; then
 fi
 
 # Pretty-print: tool calls as one-liners, model text as is.
-echo "${STREAM}" | PYTHONIOENCODING=utf-8 python -c '
-import json, sys
-for line in sys.stdin:
-    line = line.strip()
-    if line.startswith("data:"):
-        line = line[5:].strip()
-    if not line:
-        continue
-    try:
-        event = json.loads(line)
-    except json.JSONDecodeError:
-        print(line); continue
-    if "error" in event:
-        print("ERROR:", json.dumps(event["error"])); continue
-    for part in (event.get("content") or {}).get("parts", []):
-        if "function_call" in part:
-            call = part["function_call"]
-            print("[tool call]", call["name"], json.dumps(call.get("args", {})))
-        elif "function_response" in part:
-            print("[tool result]", part["function_response"]["name"])
-        elif part.get("text"):
-            print(part["text"])
-'
+echo "${STREAM}" | PYTHONIOENCODING=utf-8 python "${SCRIPT_DIR}/_events.py"

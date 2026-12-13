@@ -9,6 +9,20 @@ by which script.
 | `patient-run@…` (service account) | _none_ | — | Runtime identity of the `patient` service. It only writes to stdout, so it needs no roles. | `10-deploy-patient.sh` |
 | `patient-invoker@…` (service account) | `roles/run.invoker` | the `patient` Cloud Run service only | Lets Cloud Scheduler jobs call the private `patient` service with an OIDC token. | `11-setup-load.sh` |
 
+### The agent (Agent Identity)
+
+Principal (read from the resource's `spec.effectiveIdentity`, not a service account):
+`principal://agents.global.org-305436289203.system.id.goog/resources/aiplatform/projects/551808408166/locations/us-central1/reasoningEngines/6285882412350046208`
+
+| Role | Scope | Why | Script |
+|---|---|---|---|
+| `roles/mcp.toolUser` | project | Permission `mcp.tools.call`: required to call any tool on Google's remote MCP servers. | `21-grant-agent-roles.sh` |
+| `roles/logging.viewer` | project | Read log entries through the Cloud Logging MCP server (`list_log_entries`, `list_log_names`). | `21-grant-agent-roles.sh` |
+| `roles/monitoring.viewer` | project | Read time series and alert policies through the Cloud Monitoring MCP server. | `21-grant-agent-roles.sh` |
+| `roles/aiplatform.agentDefaultAccess`, `roles/aiplatform.agentContextEditor` | — | Not granted by us: every agent identity has them by default (its own logging, metrics, model access, sessions, memories). | — |
+
+The agent has no role that allows changing anything in the project.
+
 ## What the human running the scripts needs
 
 Per the quickstart: `roles/aiplatform.user` and `roles/storage.admin` on the project,
@@ -19,4 +33,4 @@ all of these.
 
 | Principal | Role | Where it comes from |
 |---|---|---|
-| `service-551808408166@gcp-sa-aiplatform-re.iam.gserviceaccount.com` | `roles/aiplatform.reasoningEngineServiceAgent` | Default identity of every agent in Agent Runtime (stage 2). Created and granted by Google. Shared by all agents in the project; to be replaced by a dedicated identity in stage 4. |
+| `service-551808408166@gcp-sa-aiplatform-re.iam.gserviceaccount.com` | `roles/aiplatform.reasoningEngineServiceAgent` | Default identity of agents in Agent Runtime, created and granted by Google and shared by all agents in the project. Our agent used it in stage 2 and no longer does since stage 4 (Agent Identity). |
