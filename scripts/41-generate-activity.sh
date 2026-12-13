@@ -42,4 +42,4 @@ ask erin@example.com "What do we know about past incidents on patient?"
 WEB_URL="$(gcloud run services describe web --project="${PROJECT_ID}" --region="${REGION}" --format='value(status.url)')"
 echo "---- web chat"
 curl -sS -X POST "${WEB_URL}/api/chat" -H "Authorization: Bearer $(gcloud auth print-identity-token)" \
-  -H "Content-Type: application/json" -d '{"message":"Which alert policies exist in this project? One line."}' | cut -c1-300
+  -H "Content-Type: application/json" -d '{"message":"Is patient healthy right now? One line."}' | cut -c1-300

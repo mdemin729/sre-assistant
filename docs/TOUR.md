@@ -73,9 +73,11 @@ Console > agent > **Dashboard**, tabs Overview / Evaluation / Models / Tools / U
 - Models: calls, errors, tokens per model. Tools: calls, errors, latency per tool.
   Usage: tokens, container CPU and memory allocation.
 - Token counts are shown; **money is not**. Cost is only in Cloud Billing reports.
-- Finding: ~53,000 input tokens per model call, almost all of it the tool definitions
-  of the six MCP tools resent on every call (the log label `gen_ai.tool.definitions`
-  shows them). A two-call question costs ~107,000 input tokens. See `FINDINGS.md`.
+- Finding: at the time of the tour every model call carried ~53,000 input tokens,
+  almost all of it the definitions of six MCP tools (the log label
+  `gen_ai.tool.definitions` shows them). After trimming the tool list and dropping
+  output schemas the base is ~11,600 tokens. See `FINDINGS.md`, stage 7.
+  Dialogue 6 used `list_alert_policies`, which the agent no longer has.
 
 ## 4. Logs
 

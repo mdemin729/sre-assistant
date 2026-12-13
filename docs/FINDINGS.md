@@ -248,12 +248,16 @@ demo; a larger model would be the first thing to change for real use.
 
 Details and links: `docs/TOUR.md`. The findings that matter:
 
-1. **Token usage is dominated by MCP tool definitions.** Every model call sends
-   ~53,000 input tokens (dashboard: 4.5M input vs 7.7k output tokens in an hour of
-   testing); a simple two-call question costs ~107,000 input tokens. The definitions of
-   the six Google MCP tools are resent on each call. Open question for the owner:
-   reduce the tool list, or accept for the demo. Also `tools/list` is called on both
-   MCP servers on every request.
+1. **Token usage was dominated by MCP tool definitions; fixed.** Every model call sent
+   ~53,400 input tokens (dashboard: 4.5M input vs 7.7k output tokens in an hour of
+   testing). Measured cause: the definitions of the six Google MCP tools, 155,000
+   characters in total, more than half of it the tools' *output* schemas
+   (`list_alert_policies` alone 58,000). Fix in `cloud_tools.py`: keep one tool per
+   server (`list_log_entries`, `list_timeseries`) and do not send output schemas.
+   Result: **11,600 input tokens** for the first model call of a request. Later calls
+   in the same request still grow with the size of tool results (a page of log entries
+   plus time series brought the second call to ~49,000), so `pageSize` matters too.
+   Also `tools/list` is called on both MCP servers on every request.
 2. **Data Access audit logs are off by default** and are required for "who called the
    agent" and "what the agent read". Enabled by `40-enable-audit-logs.sh`.
 3. **Query audit entries carry no session id or user id**; with the web chat the

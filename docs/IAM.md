@@ -21,7 +21,7 @@ Principal (read from the resource's `spec.effectiveIdentity`, not a service acco
 | Role | Scope | Why | Script |
 |---|---|---|---|
 | `roles/mcp.toolUser` | project | Permission `mcp.tools.call`: required to call any tool on Google's remote MCP servers. | `21-grant-agent-roles.sh` |
-| `roles/logging.viewer` | project | Read log entries through the Cloud Logging MCP server (`list_log_entries`, `list_log_names`). | `21-grant-agent-roles.sh` |
+| `roles/logging.viewer` | project | Read log entries through the Cloud Logging MCP server (`list_log_entries`). | `21-grant-agent-roles.sh` |
 | `roles/monitoring.viewer` | project | Read time series and alert policies through the Cloud Monitoring MCP server. | `21-grant-agent-roles.sh` |
 | `roles/aiplatform.agentDefaultAccess`, `roles/aiplatform.agentContextEditor` | — | Not granted by us: every agent identity has them by default (its own logging, metrics, model access, sessions, memories). Stage 5 relies on `agentContextEditor` for Memory Bank reads and writes; nothing extra granted. | — |
 

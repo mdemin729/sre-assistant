@@ -65,22 +65,41 @@ def _mcp_url(service: str) -> str:
     return f"https://{host}/mcp"
 
 
+class _SlimMcpToolset(McpToolset):
+    """An McpToolset that does not send the tools' *output* schemas to the model.
+
+    Every tool definition is resent to the model on every call. Google's MCP servers
+    describe the full response type of each tool (about 23,000 characters for
+    `list_log_entries` alone), which the model does not need: the result is
+    self-describing JSON. Dropping it cut the prompt by more than half
+    (see docs/FINDINGS.md, stage 7).
+
+    `_mcp_tool` is the raw MCP tool description kept by ADK's McpTool; it is a private
+    attribute, hence the defensive `getattr`. If ADK renames it, this class silently
+    becomes a plain McpToolset: bigger prompts, same behaviour.
+    """
+
+    async def get_tools(self, readonly_context=None):
+        tools = await super().get_tools(readonly_context)
+        for tool in tools:
+            mcp_tool = getattr(tool, "_mcp_tool", None)
+            if mcp_tool is not None and getattr(mcp_tool, "output_schema", None) is not None:
+                mcp_tool.output_schema = None
+        return tools
+
+
 def _google_mcp_toolset(url: str, tools: list[str]) -> McpToolset:
-    return McpToolset(
+    return _SlimMcpToolset(
         connection_params=StreamableHTTPConnectionParams(url=url, timeout=30, sse_read_timeout=120),
         header_provider=_auth_headers,
         # Expose only the tools the agent needs: fewer tools means fewer wrong tool
-        # choices by the model and a smaller prompt. All of them are read-only.
+        # choices by the model and a much smaller prompt. All of them are read-only.
         tool_filter=tools,
     )
 
 
-logging_tools = _google_mcp_toolset(
-    _mcp_url("logging"),
-    ["list_log_entries", "list_log_names"],
-)
+# One tool per server is enough for the scenario. Each extra tool costs prompt tokens
+# on every model call (e.g. `list_alert_policies` alone was ~58,000 characters).
+logging_tools = _google_mcp_toolset(_mcp_url("logging"), ["list_log_entries"])
 
-monitoring_tools = _google_mcp_toolset(
-    _mcp_url("monitoring"),
-    ["list_timeseries", "list_metric_descriptors", "list_alert_policies", "list_alerts"],
-)
+monitoring_tools = _google_mcp_toolset(_mcp_url("monitoring"), ["list_timeseries"])
