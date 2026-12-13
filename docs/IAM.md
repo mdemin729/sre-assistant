@@ -38,3 +38,10 @@ all of these.
 | Principal | Role | Where it comes from |
 |---|---|---|
 | `service-551808408166@gcp-sa-aiplatform-re.iam.gserviceaccount.com` | `roles/aiplatform.reasoningEngineServiceAgent` | Default identity of agents in Agent Runtime, created and granted by Google and shared by all agents in the project. Our agent used it in stage 2 and no longer does since stage 4 (Agent Identity). |
+
+## Audit configuration (not a role, but part of the project IAM policy)
+
+`scripts/40-enable-audit-logs.sh` enables Data Access audit logs (ADMIN_READ,
+DATA_READ, DATA_WRITE) for `aiplatform.googleapis.com`, `logging.googleapis.com`,
+`monitoring.googleapis.com` and `mcp.googleapis.com`. Reading them requires
+`roles/logging.privateLogViewer`.

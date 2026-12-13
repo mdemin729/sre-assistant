@@ -243,3 +243,35 @@ demo; a larger model would be the first thing to change for real use.
 6. **gcloud installs components on demand:** probing `gcloud beta ...` installed the
    `beta` component, and `gcloud run services proxy` installs `cloud-run-proxy` on
    first use (local machine only, nothing in the project).
+
+## Stage 7 — Audit and observability
+
+Details and links: `docs/TOUR.md`. The findings that matter:
+
+1. **Token usage is dominated by MCP tool definitions.** Every model call sends
+   ~53,000 input tokens (dashboard: 4.5M input vs 7.7k output tokens in an hour of
+   testing); a simple two-call question costs ~107,000 input tokens. The definitions of
+   the six Google MCP tools are resent on each call. Open question for the owner:
+   reduce the tool list, or accept for the demo. Also `tools/list` is called on both
+   MCP servers on every request.
+2. **Data Access audit logs are off by default** and are required for "who called the
+   agent" and "what the agent read". Enabled by `40-enable-audit-logs.sh`.
+3. **Query audit entries carry no session id or user id**; with the web chat the
+   audited caller is a service account. Person-level attribution rests on the
+   application passing an honest `user_id`.
+4. **MCP calls are audited twice** (MCP layer with the tool name, underlying API with
+   the method), both under the agent identity. Arguments are not in the audit log.
+5. **A failed tool call is not a failed request**, so the request-count based error
+   alert does not see it. The alert was created but never fired (no 5xx occurred).
+6. **Prompt/response text is not in traces or logs by default**, but always in session
+   events.
+7. **Docs vs reality:** the audit-logging table omits the `reasoningEngines` query
+   methods (they are logged); the docs' `OTEL_...CAPTURE_MESSAGE_CONTENT` guidance
+   differs between pages (`EVENT_ONLY` vs "don't set to true"); the agent logs
+   `Skipping GoogleGenAiSdkInstrumentor` because the instrumentor supports
+   `google-genai<3` while 3.9.0 is installed (ADK's own spans still work).
+8. **Since stage 5 the tool error text is visible to the model** when the MCP server
+   returns a tool-level error (`isError: true`, e.g. an unparseable filter); only
+   transport-level failures (401) are opaque.
+9. **Console gaps:** Security tab "Not available for this agent", Topology greyed out.
+10. **Prices still unverified**: the pricing pages could not be fetched by tools.

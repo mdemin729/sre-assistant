@@ -112,5 +112,5 @@ not per user. Details, scope options and where to look: `docs/MEMORY.md`.
 - [x] Stage 4. Logging / Monitoring MCP — Agent Identity with viewer roles, `scripts/21-grant-agent-roles.sh`
 - [x] Stage 5. Sessions and Memory Bank — memory scoped by service, `docs/MEMORY.md`, `scripts/memory.py`
 - [x] Stage 6. Web chat — private Cloud Run service `web`, `scripts/30-deploy-web.sh`
-- [ ] Stage 7. Audit and observability tour
+- [x] Stage 7. Audit and observability tour — `docs/TOUR.md`, `scripts/40-enable-audit-logs.sh`, `41-generate-activity.sh`, `42-create-alert.sh`
 - [ ] Stage 8. Wrap-up and teardown
