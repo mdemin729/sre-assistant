@@ -9,6 +9,10 @@ model_list:
       vertex_project: os.environ/GOOGLE_CLOUD_PROJECT
       # This model is only served from the global endpoint for this project.
       vertex_location: global
+    model_info:
+      # List price in USD per token, so that the gateway can record spend.
+      input_cost_per_token: 0.0000003
+      output_cost_per_token: 0.0000025
 
 litellm_settings:
   # Request, token and spend metrics at /metrics (scraped by Alloy -> Prometheus).

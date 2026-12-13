@@ -3,10 +3,14 @@
 #
 #   bash scripts/init-env.sh && docker compose up -d
 #
+#   Chat      http://localhost:8090   end-user web chat
 #   Langflow  http://localhost:7860   agent graph editor, playground, sessions
 #   Langfuse  http://localhost:3000   agent traces, sessions, users, tokens and cost
-#   Grafana   http://localhost:3001   logs (Loki), metrics (Prometheus), traces (Tempo)
-#   LiteLLM   http://localhost:4000   model gateway (OpenAI-compatible API)
+#   Grafana   http://localhost:3001   logs (Loki), metrics (Prometheus), traces (Tempo), alerts
+#   LiteLLM   http://localhost:4000/ui  model gateway: models, keys, spend
+#
+# Image versions are pinned (tag or digest) so that the stack is reproducible; bump
+# them deliberately.
 
 include:
   # The upstream Langfuse compose file, vendored unchanged (web, worker, ClickHouse,
@@ -23,7 +27,7 @@ services:
       - 127.0.0.1:8081:8080
 
   loadgen:  # replaces Cloud Scheduler: /ok and /slow every 20 s, /error every 5 min
-    image: curlimages/curl:latest
+    image: curlimages/curl:8.24.0
     depends_on: [patient]
     entrypoint: sh
     command:
@@ -39,14 +43,18 @@ services:
 
   # ---------- logs, metrics, traces ----------
   lgtm:  # Grafana + Loki + Prometheus + Tempo + OpenTelemetry Collector in one image
-    image: grafana/otel-lgtm:latest
+    image: grafana/otel-lgtm:0.43.0
+    environment:
+      # The image ships with admin/admin and anonymous admin access; close both.
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
     ports:
       - 127.0.0.1:3001:3000
     volumes:
       - lgtm_data:/data
 
   alloy:  # collector: container logs -> Loki, /metrics -> Prometheus
-    image: grafana/alloy:latest
+    image: grafana/alloy:v1.22.1
     depends_on: [lgtm]
     command: run --server.http.listen-addr=0.0.0.0:12345 --storage.path=/var/lib/alloy/data /etc/alloy/config.alloy
     volumes:
@@ -57,10 +65,20 @@ services:
 
   # ---------- model gateway ----------
   litellm:
-    image: docker.litellm.ai/berriai/litellm:latest
+    # LiteLLM 1.113.4
+    image: docker.litellm.ai/berriai/litellm@sha256:81d3e9bd0f7f2009b8da0fcf2c047f8b83b1dabbd040e62db613cb43ea597bed
     command: --config /app/config.yaml
+    depends_on:
+      app-db:
+        condition: service_healthy
     environment:
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
+      # With a database the gateway records spend per request and serves the admin UI
+      # at /ui (user admin, password LITELLM_UI_PASSWORD).
+      DATABASE_URL: postgresql://app:${APP_DB_PASSWORD}@app-db:5432/litellm
+      LITELLM_SALT_KEY: ${LITELLM_SALT_KEY}
+      UI_USERNAME: admin
+      UI_PASSWORD: ${LITELLM_UI_PASSWORD}
       GOOGLE_CLOUD_PROJECT: ${GOOGLE_CLOUD_PROJECT}
       GOOGLE_APPLICATION_CREDENTIALS: /adc/application_default_credentials.json
     volumes:
@@ -72,7 +90,8 @@ services:
 
   # ---------- agent tools (MCP servers) ----------
   mcp-grafana:  # Grafana's official MCP server: Loki and Prometheus queries, read-only
-    image: grafana/mcp-grafana:latest
+    # mcp-grafana 2.8.0
+    image: grafana/mcp-grafana@sha256:5af02929876fa1d448de12fe222c43205acb5e3bb026fc08942a6225214a283a
     depends_on: [lgtm]
     command:
       - -t
@@ -88,8 +107,9 @@ services:
       - -disable-write
     environment:
       GRAFANA_URL: http://lgtm:3000
-      GRAFANA_USERNAME: admin
-      GRAFANA_PASSWORD: admin
+      # A Viewer account created by scripts/setup.sh: the agent can query, not change.
+      GRAFANA_USERNAME: sre-agent
+      GRAFANA_PASSWORD: ${GRAFANA_AGENT_PASSWORD}
 
   sre-tools:  # our own MCP server: runbooks and incident memory
     build: ./sre-tools
@@ -117,6 +137,16 @@ services:
       interval: 3s
       timeout: 3s
       retries: 20
+
+  # ---------- end-user chat ----------
+  web:
+    build: ./web
+    depends_on: [langflow]
+    environment:
+      LANGFLOW_URL: http://langflow:7860
+      LANGFLOW_API_KEY: ${LANGFLOW_API_KEY}
+    ports:
+      - 127.0.0.1:8090:8080
 
   # ---------- agent runtime and visual editor ----------
   langflow:

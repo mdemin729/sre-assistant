@@ -6,7 +6,8 @@ service, with logs, metrics, runbooks and incident memory):
 - **Google**: ADK agent on Gemini Enterprise Agent Platform (root of this repo,
   `docs/TOUR.md`, `docs/FINDINGS.md`).
 - **OSS**: Langflow + Langfuse + Grafana LGTM + LiteLLM + MCP servers in Docker Compose
-  (`oss/`).
+  (`oss/`), rebuilt from an empty state and checked by `oss/scripts/smoke-test.sh`
+  (24 end-to-end checks).
 
 Both were built and run on 2026-12-12/13; statements below are from what was observed,
 and things not tried are marked as such.
@@ -26,7 +27,9 @@ and things not tried are marked as such.
 | Logs / metrics / infra traces UI | Logs Explorer, Metrics Explorer, Trace Explorer | Grafana (Loki, Prometheus, Tempo) |
 | Audit | Cloud Audit Logs | none equivalent (see below) |
 | Identity of the agent | Agent Identity (per-agent principal, IAM) | whatever credentials each tool is given |
-| Chat UI | own web chat on Cloud Run | Langflow Playground (built in) |
+| Chat UI | own web chat on Cloud Run | own web chat (`oss/web`) for end users; Langflow Playground for editors |
+| Alerting | Cloud Monitoring alert policy | Grafana alert rule (fired during the injected fault) |
+| Model management | none needed | LiteLLM admin UI: model aliases, keys, spend per request |
 
 ## User interface
 
@@ -41,8 +44,8 @@ and things not tried are marked as such.
 | Tokens | dashboard, per session | Langfuse per call / trace / session |
 | **Cost in money** | no (billing reports only) | **yes**, per call, once the model price is defined (one API call) |
 | Logs | Logs Explorer | Grafana Explore / dashboard (LogQL) |
-| Metrics, dashboards, alerts | Monitoring | Grafana + Prometheus (alerting not set up here) |
-| One place for everything | one console | three UIs (Langflow, Langfuse, Grafana), three logins |
+| Metrics, dashboards, alerts | Monitoring | Grafana + Prometheus; one alert rule, seen firing and recovering |
+| One place for everything | one console | four UIs (Langflow, Langfuse, Grafana, LiteLLM), four logins |
 
 ### The graph editor in practice (the ComfyUI-like part)
 
@@ -72,24 +75,26 @@ What was awkward:
   used (`LANGFLOW_SSRF_ALLOWED_HOSTS`, `LANGFLOW_PROVIDER_CREDENTIAL_ALLOWED_HOSTS`
   with an explicit `http://`, a Fernet-format `LANGFLOW_SECRET_KEY`). Each failed with
   a clear error message, which is more than can be said for some of the Google errors.
-- In the multi-agent run the final message contained the specialists' answers followed
-  by the coordinator's summary; output shaping needs more work in the graph.
+- In a multi-agent run Langflow appends the streamed answers of sub-agents to the
+  coordinator's message (its source code says suppressing this is "a separate change,
+  tracked on its own"). The web chat and `ask.sh` cut them out using the tool-call
+  records in the same message; the built-in Playground shows them.
 
 ## What the platform gives vs what had to be assembled
 
 | Topic | Google | OSS |
 |---|---|---|
 | Time to a working agent with tools | hours, most of it on platform quirks (mTLS for Agent Identity, global-only model, renames) | hours, most of it on wiring containers and security defaults |
-| Things to operate | none (managed) | 16 containers, ~5.6 GiB RAM idle on this machine; 4 stateful stores (2x Postgres, ClickHouse, MinIO) plus Redis; upgrades and backups are yours |
+| Things to operate | none (managed) | 17 containers, ~6 GiB RAM idle on this machine; 4 stateful stores (2x Postgres, ClickHouse, MinIO) plus Redis; upgrades and backups are yours |
 | Scale to zero | yes | no; a host runs all the time |
 | Portability | Google only | any Docker host / Kubernetes; model provider swappable in `litellm/config.yaml` |
 | Prompt and response capture | off by default, opt-in | on by default in Langfuse (masking is an enterprise feature) |
 | Memory | managed, with consolidation and revision history | whatever you write; here ~60 lines of SQL without an LLM |
-| Agent identity and least privilege | strong: per-agent principal, IAM roles, visible in audit logs | weak here: `mcp-grafana` uses the Grafana admin login; a viewer service-account token would be the next step |
-| Who called the agent | Cloud Audit Logs (after enabling Data Access logs) | Langflow run endpoint is behind an API key; the user shown in Langfuse is the key's owner. The end user travels only in the session id by convention (`alice:...`). |
+| Agent identity and least privilege | strong: per-agent principal, IAM roles, visible in audit logs | by hand: the agent's Grafana MCP server logs in with a Viewer account and has write tools disabled; nothing ties that identity to one agent or shows it in an audit trail |
+| Who called the agent | Cloud Audit Logs (after enabling Data Access logs) | Langflow run endpoint is behind an API key; Langfuse `userId` is the key's owner. The end user travels in the request's `user_id` (trace metadata `langflow.tracing_user_id`) and in the session id (`alice:...`). As on Google, it is only as trustworthy as the caller: here an authenticating proxy in front of the web chat. |
 | Audit of tool calls | audit log entries per MCP call, tamper-resistant | visible in Langfuse traces (with arguments, which Google's audit lacks) but not an audit log; Langfuse audit logs are an enterprise feature |
 | Access control in the UIs | IAM | Langflow users and API keys; Langfuse project roles are an enterprise feature; Grafana roles |
-| Governance (gateway policies, Model Armor) | available / partly Preview, not tried | LiteLLM has guardrails and budgets (needs its database, not set up) |
+| Governance (gateway policies, Model Armor) | available / partly Preview, not tried | LiteLLM (now with its database) offers keys, budgets and guardrails; only spend tracking was exercised |
 
 ## Tokens and cost of the same question
 
@@ -121,6 +126,8 @@ stack needs a machine with ~8 GiB of RAM running permanently.
    requests whose Host header is not allow-listed.
 4. LiteLLM serves metrics at `/metrics/` (trailing slash), not `/metrics`.
 5. Docker was not running on the machine; Rancher Desktop was started for the PoC.
+   The `grafana/otel-lgtm` image ships with `admin/admin` and anonymous admin access;
+   both are overridden in `docker-compose.yml`.
 6. The agent called an active fault "currently failing" a few minutes after it had
    been switched off, because it looked at a 15-30 minute window: same model looseness
    as on the Google side.

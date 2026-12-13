@@ -19,7 +19,8 @@ SESSION_ID="${2:-${USER_ID}:$(openssl rand -hex 4)}"
 LANGFLOW_URL="${LANGFLOW_URL:-http://localhost:7860}"
 
 echo ">> session=${SESSION_ID}" >&2
-BODY="$(python -c 'import json,sys; print(json.dumps({"input_value": sys.argv[1], "session_id": sys.argv[2], "input_type": "chat", "output_type": "chat"}))' "${QUESTION}" "${SESSION_ID}")"
+# user_id is forwarded to tracing only (Langfuse metadata "langflow.tracing_user_id").
+BODY="$(python -c 'import json,sys; print(json.dumps({"input_value": sys.argv[1], "session_id": sys.argv[2], "user_id": sys.argv[3], "input_type": "chat", "output_type": "chat"}))' "${QUESTION}" "${SESSION_ID}" "${USER_ID}")"
 
 # FLOW is the flow's endpoint name, so no flow id is needed.
 curl -sS -X POST "${LANGFLOW_URL}/api/v1/run/${FLOW:-sre-assistant}?stream=false" \
@@ -28,8 +29,16 @@ curl -sS -X POST "${LANGFLOW_URL}/api/v1/run/${FLOW:-sre-assistant}?stream=false
 import json, sys
 raw = sys.stdin.read()
 try:
-    d = json.loads(raw)
-    print(d["outputs"][0]["outputs"][0]["results"]["message"]["text"])
+    message = json.loads(raw)["outputs"][0]["outputs"][0]["results"]["message"]
+    text = message["text"]
+    # Cut out the answers of sub-agents, which Langflow appends to the final message
+    # (see final_text() in web/main.py).
+    for block in message.get("content_blocks") or []:
+        for item in block.get("contents") or []:
+            content = (item.get("output") or {}).get("content") if isinstance(item.get("output"), dict) else None
+            if item.get("type") == "tool_use" and isinstance(content, str) and len(content) > 20:
+                text = text.replace(content, "", 1)
+    print(text.strip())
 except Exception:
     print(raw[:2000])
 '

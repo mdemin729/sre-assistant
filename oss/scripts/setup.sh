@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # One-time configuration of the running stack. Idempotent; run after `docker compose up -d`.
 #
-#   1. Langflow: register the two MCP servers and import the agent flow
-#   2. Langfuse: define the price of the model, so traces show cost in USD
-#   3. Grafana:  create the dashboard
+#   1. Grafana:  a Viewer account for the agent, the dashboard, one alert rule
+#   2. Langflow: register the two MCP servers and import the agent graphs
+#   3. Langfuse: define the price of the model, so traces show cost in USD
 #
-# Everything here could also be clicked in the three UIs; the script exists so that
-# the proof of concept can be rebuilt from an empty machine.
+# Everything here could also be clicked in the UIs; the script exists so that the
+# proof of concept can be rebuilt from an empty machine.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 set -a; . ./.env; set +a
@@ -14,21 +14,54 @@ set -a; . ./.env; set +a
 LANGFLOW="http://localhost:7860"
 LANGFUSE="http://localhost:3000"
 GRAFANA="http://localhost:3001"
+LITELLM="http://localhost:4000"
 
 wait_for() {  # wait_for NAME URL
   echo -n ">> waiting for $1 "
-  for _ in $(seq 1 90); do
+  for _ in $(seq 1 120); do
     if curl -sf -m 5 -o /dev/null "$2"; then echo "ok"; return 0; fi
     echo -n "."; sleep 4
   done
   echo " timed out" >&2; return 1
 }
 
-wait_for Langflow "${LANGFLOW}/health"
-wait_for Langfuse "${LANGFUSE}/api/public/health"
 wait_for Grafana  "${GRAFANA}/api/health"
+wait_for LiteLLM  "${LITELLM}/health/liveliness"
+wait_for Langfuse "${LANGFUSE}/api/public/health"
+wait_for Langflow "${LANGFLOW}/health"
 
-# ---------- 1. Langflow ----------
+# ---------- 1. Grafana ----------
+GF=(-u "admin:${GRAFANA_ADMIN_PASSWORD}" -H 'Content-Type: application/json')
+
+# The agent's MCP server logs in as this account. Viewer = can query datasources and
+# read dashboards, cannot change anything.
+if curl -sf "${GF[@]}" "${GRAFANA}/api/users/lookup?loginOrEmail=sre-agent" >/dev/null; then
+  echo ">> Grafana user sre-agent already exists"
+else
+  USER_ID="$(curl -sSf "${GF[@]}" -X POST "${GRAFANA}/api/admin/users" \
+    -d "{\"name\": \"SRE agent\", \"login\": \"sre-agent\", \"password\": \"${GRAFANA_AGENT_PASSWORD}\", \"OrgId\": 1}" \
+    | python -c 'import json,sys; print(json.load(sys.stdin)["id"])')"
+  curl -sSf "${GF[@]}" -X PATCH "${GRAFANA}/api/org/users/${USER_ID}" -d '{"role": "Viewer"}' >/dev/null
+  echo ">> Grafana user sre-agent created (Viewer)"
+fi
+
+python -c 'import json; print(json.dumps({"dashboard": json.load(open("grafana/dashboard.json", encoding="utf-8")), "overwrite": True}))' \
+  | curl -sSf "${GF[@]}" -X POST "${GRAFANA}/api/dashboards/db" --data-binary @- >/dev/null
+echo ">> Grafana dashboard created"
+
+# Alert rule: more than 20% of patient requests fail for one minute.
+curl -sf "${GF[@]}" "${GRAFANA}/api/folders/sre" >/dev/null \
+  || curl -sSf "${GF[@]}" -X POST "${GRAFANA}/api/folders" -d '{"uid": "sre", "title": "SRE"}' >/dev/null
+if curl -sf "${GF[@]}" "${GRAFANA}/api/v1/provisioning/alert-rules/patient-error-ratio" >/dev/null; then
+  echo ">> Grafana alert rule already exists"
+else
+  # X-Disable-Provenance keeps the rule editable in the Grafana UI.
+  curl -sSf "${GF[@]}" -H 'X-Disable-Provenance: true' -X POST \
+    "${GRAFANA}/api/v1/provisioning/alert-rules" --data-binary @grafana/alert-rule.json >/dev/null
+  echo ">> Grafana alert rule created"
+fi
+
+# ---------- 2. Langflow ----------
 TOKEN="$(curl -sS -X POST "${LANGFLOW}/api/v1/login" \
   -H 'Content-Type: application/x-www-form-urlencoded' \
   --data-urlencode "username=${LANGFLOW_SUPERUSER}" \
@@ -59,7 +92,7 @@ for flow in sre-assistant sre-team; do
   fi
 done
 
-# ---------- 2. Langfuse: model price (USD per token; Gemini 3.5 Flash-Lite list price) ----------
+# ---------- 3. Langfuse: model price (USD per token; Gemini 3.5 Flash-Lite list price) ----------
 LF_AUTH="${LANGFUSE_INIT_PROJECT_PUBLIC_KEY}:${LANGFUSE_INIT_PROJECT_SECRET_KEY}"
 if curl -sS -u "${LF_AUTH}" "${LANGFUSE}/api/public/models?limit=100" \
    | python -c 'import json,sys; sys.exit(0 if any(m["modelName"]=="sre-default" for m in json.load(sys.stdin)["data"]) else 1)'; then
@@ -70,16 +103,12 @@ else
   echo ">> Langfuse model price defined"
 fi
 
-# ---------- 3. Grafana dashboard ----------
-# admin/admin is the built-in login of the grafana/otel-lgtm development image.
-python -c 'import json; print(json.dumps({"dashboard": json.load(open("grafana/dashboard.json", encoding="utf-8")), "overwrite": True}))' \
-  | curl -sSf -u admin:admin -X POST "${GRAFANA}/api/dashboards/db" -H 'Content-Type: application/json' --data-binary @- >/dev/null
-echo ">> Grafana dashboard created"
-
 cat <<INFO
 
-Open:
-  Langflow  ${LANGFLOW}   user ${LANGFLOW_SUPERUSER}, password: LANGFLOW_SUPERUSER_PASSWORD in oss/.env
-  Langfuse  ${LANGFUSE}   user ${LANGFUSE_INIT_USER_EMAIL}, password: LANGFUSE_INIT_USER_PASSWORD in oss/.env
-  Grafana   ${GRAFANA}/d/sre-assistant   (admin / admin)
+Open (passwords are in oss/.env under the names given):
+  Chat      http://localhost:8090                        no login (type a user name)
+  Langflow  ${LANGFLOW}                        ${LANGFLOW_SUPERUSER} / LANGFLOW_SUPERUSER_PASSWORD
+  Langfuse  ${LANGFUSE}                        ${LANGFUSE_INIT_USER_EMAIL} / LANGFUSE_INIT_USER_PASSWORD
+  Grafana   ${GRAFANA}/d/sre-assistant         admin / GRAFANA_ADMIN_PASSWORD
+  LiteLLM   ${LITELLM}/ui                      admin / LITELLM_UI_PASSWORD
 INFO
