@@ -35,7 +35,18 @@ docs/       FINDINGS.md (observations), IAM.md (granted roles), TOUR.md (the tou
 ## Setup
 
 All scripts source `scripts/env.sh`. The project comes from `gcloud config`, the
-region defaults to `us-central1`. Scripts are bash (on Windows use Git Bash).
+region defaults to `us-central1`. Scripts are bash.
+
+**On Windows** do not type `bash scripts/...` in PowerShell: a bare `bash` there is WSL,
+a separate Linux machine with its own empty gcloud configuration. Use the wrapper, which
+runs the script with Git Bash:
+
+```powershell
+scripts\sh 00-enable-apis.sh
+scripts\sh ask.sh "What should I check when 5xx spikes?"
+```
+
+In a Git Bash window (or on Linux/macOS) call the scripts directly:
 
 ```bash
 gcloud auth login

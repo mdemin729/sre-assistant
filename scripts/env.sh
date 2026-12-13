@@ -4,6 +4,15 @@
 
 set -euo pipefail
 
+# On Windows a bare `bash` typed in PowerShell is usually WSL: a separate Linux machine
+# with its own, empty gcloud configuration. Fail with a clear message instead of a
+# confusing "no project set".
+if grep -qi microsoft /proc/version 2>/dev/null; then
+  echo "This is WSL bash, which does not share gcloud settings with Windows." >&2
+  echo "From PowerShell run:  scripts\\sh <script.sh> [args]   (it uses Git Bash)" >&2
+  exit 1
+fi
+
 # The project comes from the active gcloud configuration so it is not hard-coded in git.
 # Override with the PROJECT_ID environment variable.
 PROJECT_ID="${PROJECT_ID:-$(gcloud config get-value project 2>/dev/null)}"
