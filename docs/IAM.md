@@ -5,7 +5,9 @@ by which script.
 
 | Principal | Role | Scope | Why | Script |
 |---|---|---|---|---|
-| _nothing granted by scripts yet_ | | | | |
+| `run-builder@…` (service account) | `roles/run.builder` | project | Identity for Cloud Build when deploying Cloud Run from source: read uploaded sources, write build logs, push the image. Used instead of granting roles to the default Compute Engine account. | `05-setup-build-sa.sh` |
+| `patient-run@…` (service account) | _none_ | — | Runtime identity of the `patient` service. It only writes to stdout, so it needs no roles. | `10-deploy-patient.sh` |
+| `patient-invoker@…` (service account) | `roles/run.invoker` | the `patient` Cloud Run service only | Lets Cloud Scheduler jobs call the private `patient` service with an OIDC token. | `11-setup-load.sh` |
 
 ## What the human running the scripts needs
 

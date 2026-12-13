@@ -120,3 +120,22 @@ what is awkward goes here. The final summary is written in stage 8.
 - **The console needs an API the docs never mention.** Opening the deployed agent in the
   console shows "API is not enabled: apphub.googleapis.com" (App Hub). None of the
   quickstart / deploy pages list it. Added to `scripts/00-enable-apis.sh`.
+
+## Stage 3
+
+- **`gcloud run deploy --source` fails in a fresh project.** Cloud Build runs as the
+  default Compute Engine service account, which has no roles in a new project inside an
+  organization (`storage.objects.get denied`). Fixed with a dedicated build account
+  (`run-builder`, `roles/run.builder`) passed via `--build-service-account`.
+- **New service accounts are not usable immediately.** Deploying right after
+  `service-accounts create` fails with `iam.serviceaccounts.actAs denied`; the scripts
+  wait 15 seconds after creating one.
+- **The patient is private** (`--no-allow-unauthenticated`); Cloud Scheduler calls it
+  with an OIDC token of `patient-invoker`, and `scripts/fault.sh` with the caller's own
+  identity token.
+- **The fault mode is in-memory**, which is why the service is capped at one instance.
+  It resets to `off` if the instance restarts (the once-a-minute traffic keeps it alive).
+- **Cloud Run prints two URLs** for the same service (`patient-<number>.us-central1.run.app`
+  and `patient-<hash>-uc.a.run.app`); both work.
+- **Load:** `/ok` and `/slow` every minute, `/error` every 10 minutes — three Cloud
+  Scheduler jobs, which is exactly the free allowance per billing account.

@@ -76,12 +76,20 @@ bash scripts/ask.sh "And how do I roll back?" <SESSION_ID>          # continue a
 uv run --directory agent python ../scripts/ask_sdk.py "..."         # Python SDK
 ```
 
+## Patient and fault injection
+
+```bash
+bash scripts/10-deploy-patient.sh     # Cloud Run service
+bash scripts/11-setup-load.sh         # Cloud Scheduler jobs (traffic once a minute)
+bash scripts/fault.sh errors          # or: latency | off | (no argument = show mode)
+```
+
 ## Status
 
 - [x] Stage 0. Preparation — project `sre-agent-517521`, region `us-central1`, APIs enabled
 - [x] Stage 1. Local agent with runbook search
 - [x] Stage 2. Deploy to Agent Runtime — `scripts/20-deploy-agent.sh`, `scripts/ask.sh`, `scripts/ask_sdk.py`
-- [ ] Stage 3. Patient and load
+- [x] Stage 3. Patient and load — `scripts/10-deploy-patient.sh`, `scripts/11-setup-load.sh`, `scripts/fault.sh`
 - [ ] Stage 4. Logging / Monitoring MCP
 - [ ] Stage 5. Sessions and Memory Bank
 - [ ] Stage 6. Web chat
