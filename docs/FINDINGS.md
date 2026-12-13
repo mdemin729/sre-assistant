@@ -61,3 +61,59 @@ what is awkward goes here. The final summary is written in stage 8.
    and the runbooks must be inside that package to be shipped with it.
 4. **The dev UI docs are thin.** The `adk web` page lists features (chat, sessions,
    state, event history) but does not document the individual tabs.
+
+## Stage 2 (docs read on 2026-12-12)
+
+### Ways to deploy an ADK agent to Agent Runtime
+
+- **`adk deploy agent_engine`** (used here): one CLI command; packages the agent folder,
+  generates a Dockerfile and lets Agent Runtime build it. No staging bucket. Best fit
+  for a single agent and a scripted, repeatable deploy.
+- **Agent Platform SDK** (`client.runtimes.create(...)`): the same thing from Python,
+  with every option exposed — from a pickled object (needs a Cloud Storage bucket; meant
+  for notebooks), from source files, from a Git repo (Developer Connect), from a
+  Dockerfile or from a ready container image. The docs recommend the source-file
+  variant for CI/CD.
+- **agents-cli / Agent Starter Pack**: scaffolds a whole project around the agent with
+  Terraform and CI/CD pipelines. Aimed at production set-ups; overkill for this demo.
+  There is no "deploy from the console" path.
+
+### Discrepancies
+
+1. **The SDK was renamed again and the docs lag behind.** The quickstart installs
+   `google-cloud-aiplatform[agent_engines,adk]` and calls
+   `vertexai.Client(...).agent_engines.create`. ADK 2.16 actually requires the
+   `google-cloud-agentplatform>=2.2` package (`import agentplatform`,
+   `client.runtimes.*`) and fails without it. It is not pulled in by `google-adk`.
+2. **`--staging_bucket` is deprecated** ("no longer required or used"), although the
+   quickstart still requires a bucket. So are `--env_file`, `--requirements_file`,
+   `--adk_app`, `--trace_to_cloud` (use `--otel_to_cloud`).
+3. **REST:** both methods exist. `:query` for plain calls (create a session),
+   `:streamQuery?alt=sse` for asking the agent. The curl example in the docs has a
+   trailing comma and is invalid JSON.
+4. **`client.runtimes.list()` returns objects without the callable methods**
+   (`async_stream_query` etc.); they are attached only by `client.runtimes.get(name=...)`.
+5. **The console URL printed by the CLI is the old one** (`/vertex-ai/agents/agent-engines/...`);
+   the docs call the page "Deployments" at `/agent-platform/runtimes`.
+6. **Model location in the cloud** — solved in code:
+   `Gemini(model=..., client_kwargs={"enterprise": True, "location": "global"})`, so
+   `GOOGLE_CLOUD_LOCATION` stays `us-central1` for the runtime, sessions and memory.
+
+### Observed
+
+- Deployment took about 6 minutes.
+- Sessions work out of the box: the deployed agent keeps the dialogue by `session_id`
+  with no configuration (ADK connects to Agent Platform Sessions automatically).
+- The created resource already has a `memoryBankConfig` block — Memory Bank is attached
+  by default (to be used in stage 5).
+- Identity: without extra flags the agent runs as the shared service agent
+  `service-PROJECT_NUMBER@gcp-sa-aiplatform-re.iam.gserviceaccount.com`. To be replaced
+  in stage 4.
+- Defaults are generous: `min_instances=1`, `max_instances=100`, 4 vCPU / 4Gi. We set
+  0 / 1 / 1 vCPU / 2Gi in `.agent_engine_config.json`. The docs say idle time is
+  currently not billed even with `min_instances > 0`, "subject to change".
+- Telemetry: `--otel_to_cloud` sets `GOOGLE_CLOUD_AGENT_ENGINE_ENABLE_TELEMETRY=true` and
+  `ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS=false` (prompt/response text is not captured by
+  default; revisit in stage 7).
+- **Prices still not verified** (runtime vCPU/GiB-hours, sessions, memory): the pricing
+  pages could not be read automatically.

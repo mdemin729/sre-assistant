@@ -56,11 +56,20 @@ uv run adk web --port 8000                         # open http://localhost:8000
 
 `adk web` must be started from `agent/` (the parent of the `sre_assistant` package).
 
+## Deploy and call the agent
+
+```bash
+bash scripts/20-deploy-agent.sh                      # create or update (about 6 minutes)
+bash scripts/ask.sh "What should I check when 5xx spikes?"          # REST + curl
+bash scripts/ask.sh "And how do I roll back?" <SESSION_ID>          # continue a session
+uv run --directory agent python ../scripts/ask_sdk.py "..."         # Python SDK
+```
+
 ## Status
 
 - [x] Stage 0. Preparation — project `sre-agent-517521`, region `us-central1`, APIs enabled
 - [x] Stage 1. Local agent with runbook search
-- [ ] Stage 2. Deploy to Agent Runtime
+- [x] Stage 2. Deploy to Agent Runtime — `scripts/20-deploy-agent.sh`, `scripts/ask.sh`, `scripts/ask_sdk.py`
 - [ ] Stage 3. Patient and load
 - [ ] Stage 4. Logging / Monitoring MCP
 - [ ] Stage 5. Sessions and Memory Bank

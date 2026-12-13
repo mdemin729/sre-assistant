@@ -18,4 +18,5 @@ REGION="${REGION:-us-central1}"
 PROJECT_NUMBER="$(gcloud projects describe "${PROJECT_ID}" --format='value(projectNumber)')"
 
 export PROJECT_ID REGION PROJECT_NUMBER
-echo ">> project=${PROJECT_ID} (${PROJECT_NUMBER}), region=${REGION}" >&2
+# QUIET=1 suppresses the banner (used by helper scripts whose output is captured).
+[[ -n "${QUIET:-}" ]] || echo ">> project=${PROJECT_ID} (${PROJECT_NUMBER}), region=${REGION}" >&2

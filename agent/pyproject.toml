@@ -6,6 +6,8 @@ requires-python = ">=3.10"
 dependencies = [
     # ADK itself: agent classes, the `adk` CLI and the dev UI.
     "google-adk",
+    # Agent Platform SDK: used by `adk deploy agent_engine` and to call the deployed agent.
+    "google-cloud-agentplatform>=2.2",
 ]
 
 # This is an application, not a library: uv only manages the virtualenv, nothing is built.
