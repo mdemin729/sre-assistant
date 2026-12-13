@@ -85,6 +85,13 @@ bash scripts/11-setup-load.sh         # Cloud Scheduler jobs (traffic once a min
 bash scripts/fault.sh errors          # or: latency | off | (no argument = show mode)
 ```
 
+## Sessions and memory
+
+The agent remembers investigation conclusions per service (scope `service=patient`),
+not per user. Details, scope options and where to look: `docs/MEMORY.md`.
+
+    uv run --directory agent python ../scripts/memory.py memories patient
+
 ## Status
 
 - [x] Stage 0. Preparation — project `sre-agent-517521`, region `us-central1`, APIs enabled
@@ -92,7 +99,7 @@ bash scripts/fault.sh errors          # or: latency | off | (no argument = show 
 - [x] Stage 2. Deploy to Agent Runtime — `scripts/20-deploy-agent.sh`, `scripts/ask.sh`, `scripts/ask_sdk.py`
 - [x] Stage 3. Patient and load — `scripts/10-deploy-patient.sh`, `scripts/11-setup-load.sh`, `scripts/fault.sh`
 - [x] Stage 4. Logging / Monitoring MCP — Agent Identity with viewer roles, `scripts/21-grant-agent-roles.sh`
-- [ ] Stage 5. Sessions and Memory Bank
+- [x] Stage 5. Sessions and Memory Bank — memory scoped by service, `docs/MEMORY.md`, `scripts/memory.py`
 - [ ] Stage 6. Web chat
 - [ ] Stage 7. Audit and observability tour
 - [ ] Stage 8. Wrap-up and teardown

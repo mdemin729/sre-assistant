@@ -12,6 +12,7 @@ from google.adk.agents.readonly_context import ReadonlyContext
 from google.adk.models import Gemini
 
 from .cloud_tools import PROJECT_ID, logging_tools, monitoring_tools
+from .memory_tools import save_investigation, search_past_incidents
 from .runbooks import read_runbook, search_runbooks
 
 # A cheap, current Flash-Lite model (see docs/FINDINGS.md for why this one).
@@ -30,7 +31,8 @@ You are an SRE assistant for a small demo system in the Google Cloud project `{p
 The main service is called `patient` and runs on Cloud Run in `us-central1`.
 The current time is {now} (UTC).
 
-You are strictly READ-ONLY: you investigate and advise, you never change anything.
+You are strictly READ-ONLY: you investigate and advise, you never change anything in
+the project. The single exception is your own long-term memory (`save_investigation`).
 If a runbook contains a mutating command, present it as a suggestion for the human to
 run, never as something you did or will do.
 
@@ -52,7 +54,12 @@ How to investigate:
    minutes behind real time; say so if the newest points look empty.
 4. Runbooks: call `search_runbooks` with the symptom, then `read_runbook` for the best
    match, and base your recommendations on it. Say which runbook you used.
-5. If a tool call fails, report the error text briefly and continue with what you have.
+5. Memory: once you know the symptoms, call `search_past_incidents` (service "patient")
+   to see whether this has happened before; if a remembered case matches, say so and
+   say what helped then. When the cause is established, or the user tells you what
+   fixed the problem, call `save_investigation` once with symptoms, cause and
+   resolution. Do not save guesses or "everything is healthy" checks.
+6. If a tool call fails, report the error text briefly and continue with what you have.
 
 How to answer:
 - Findings first (what, since when, how bad, with numbers), then the likely cause, then
@@ -85,5 +92,8 @@ root_agent = Agent(
         # Toolsets: each one expands into several tools fetched from a remote MCP server.
         logging_tools,
         monitoring_tools,
+        # Long-term memory (Memory Bank), scoped by service rather than by user.
+        search_past_incidents,
+        save_investigation,
     ],
 )

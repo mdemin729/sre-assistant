@@ -190,3 +190,30 @@ Decision: the agent uses **Agent Identity** (owner's choice), not a service acco
 `gemini-3.5-flash-lite` finds the fault and the right runbook, but is loose with
 numbers ("100% of requests fail" from a sample of log entries). Good enough for the
 demo; a larger model would be the first thing to change for real use.
+
+## Stage 5 — Sessions and Memory Bank
+
+1. **ADK's built-in memory is user-scoped only.** `VertexAiMemoryBankService` (wired
+   automatically in Agent Runtime) hard-codes the scope `{app_name, user_id}`; the docs
+   show no way to change it. A per-service scope therefore needs custom tools calling
+   `client.memory_banks.memories.*` directly (`memory_tools.py`). See `docs/MEMORY.md`.
+2. **No new IAM roles were needed.** The agent identity's default
+   `roles/aiplatform.agentContextEditor` covers reading and writing its own Memory Bank
+   and sessions. The SDK calls also work over the agent's mTLS-bound credentials with
+   no special handling (unlike MCP in stage 4).
+3. **Consolidation merges repeated incidents.** Saving the second occurrence of the same
+   fault produced `UPDATED` on the existing memory (one memory, two revisions) rather
+   than a second memory. Good against duplicates, but the per-occurrence history lives
+   only in revisions (kept 365 days by default). `memories.create` would keep one
+   memory per incident; not used.
+4. **Default memory topics are about users** (preferences, personal info). They did not
+   interfere, because `direct_memories_source` skips extraction; generating memories
+   from whole sessions would need custom topics for incident knowledge.
+5. **Docs vs SDK:** the docs show `memories.delete(..., config={"wait_for_completion": True})`;
+   SDK 2.x rejects that config key (`extra_forbidden`). Plain `delete(name=...)` works.
+6. **`google-cloud-agentplatform` must be in the agent's `requirements.txt`** once the
+   agent code imports it.
+7. **Not found in the docs read:** Memory Bank / Sessions pricing and GA/Preview status,
+   REST paths for memories. Prices remain to be checked by hand (stage 8).
+8. The session `user_id` is whatever the caller sends (`alice@example.com` in tests);
+   it is not verified against the caller's identity.
