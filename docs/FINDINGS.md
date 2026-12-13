@@ -1,7 +1,83 @@
 # Findings and deviations from the plan
 
 Everything where the docs disagree with the plan, what turned out to be Preview, and
-what is awkward goes here. The final summary is written in stage 8.
+what is awkward goes here. The summary comes first, per-stage details follow.
+
+## Summary (stage 8)
+
+The goal was to judge the platform around the agent. Verdict per topic; details are in
+the per-stage sections below and in `docs/TOUR.md`.
+
+| Topic | Verdict |
+|---|---|
+| Managed deployment | Works: one CLI command, scale to zero, in-place updates keep the resource ID. ~6 minutes per deploy. |
+| Sessions | Work out of the box with ADK, visible in console and API. `user_id` is unverified. |
+| Traces, dashboard | Work out of the box after `--otel_to_cloud`; tokens, latency, tool errors per session. No prompt text by default. |
+| Audit | Good once Data Access logs are enabled (off by default): caller of the agent, every model call, every MCP tool call under the agent's own identity. No session/user in the audit entry. |
+| Long-term memory | Works, with revisions and console view. Built-in ADK integration is per-user; per-service scope needed custom tools. |
+| MCP data sources | Work with read-only roles. Needed undocumented knowledge (mTLS host for Agent Identity) and prompt-size care. |
+| Access control | Strong for the agent (Agent Identity, least privilege) and for callers (IAM on one agent). End-user identity is not propagated. |
+| Agent configuration in a UI | Mostly no for ADK agents: code + redeploy. |
+| Cost visibility | Tokens yes, money no. |
+
+### What cost the most time
+
+1. Agent Identity + Google MCP servers: 401 until the `*.mtls.googleapis.com` hosts
+   were used; found in an ADK source comment, not in the docs (stage 4).
+2. The model is only served from `global` for this project while everything else is
+   regional (stage 1).
+3. Renames in flight: Vertex AI Agent Engine -> Agent Runtime, `vertexai` ->
+   `agentplatform`, docs moving between `/gemini/platform/` and
+   `/gemini-enterprise-agent-platform/`; pages and commands (e.g.
+   `gcloud beta ai reasoning-engines`) that do not exist yet.
+4. Prompt size: 53,000 tokens per model call from MCP tool definitions until trimmed
+   (stage 7).
+
+### Preview / not available (nothing was worked around)
+
+Agent Studio (Preview); token management policies (Preview); several Agent Gateway
+modes (Preview); Security and Topology tabs of the agent in the console (not
+available for this agent). Agent Gateway, Model Armor, Principal Access Boundary and
+Agent Registry are available but were not set up (org-level prerequisites).
+
+### Approximate cost
+
+Prices read on 2026-12-12 from the Google Cloud pricing pages (USD):
+
+| Item | Price |
+|---|---|
+| Gemini 3.5 Flash-Lite, global | $0.30 / 1M input tokens ($0.03 cached), $2.50 / 1M output tokens |
+| Agent Runtime compute | $0.085 / vCPU-hour, $0.009 / GiB-hour; "idle time ... between turns is not billed" |
+| Sessions, Memory Bank | $0.30 / GiB-month storage; $0.085 per 3M reads / per 1M writes; generation tokens billed as model tokens |
+| Cloud Run (us-central1) | $0.000024 / vCPU-second, $0.0000025 / GiB-second; free per month: 180,000 vCPU-s, 360,000 GiB-s, 2M requests (per billing account) |
+| Cloud Scheduler | $0.10 per job per 31 days |
+| Cloud Logging | $0.50 / GiB after 50 GiB per project per month |
+| Cloud Trace | $0.20 / 1M spans after 2.5M per billing account per month |
+
+Not verified: the price of an alert policy, any free allotment of Scheduler jobs, and
+whether Agent Runtime bills instance time beyond request processing.
+
+Estimate for this project as deployed:
+
+| Component | Per day |
+|---|---|
+| Standing: 3 Scheduler jobs | ~$0.01 |
+| Standing: `patient` handling ~3,000 scheduled requests | $0 inside the Cloud Run free tier, otherwise up to ~$0.10 |
+| Standing: agent, web chat (scaled to zero), logs, traces, alert | ~$0 at this volume |
+| **Idle total** | **about $0.01 - $0.10 per day** |
+| One investigation question (3 model calls, ~110,000 input tokens with tool results) | ~$0.035 model + ~$0.001 runtime |
+| One runbook-only question (~40,000 input tokens) | ~$0.012 |
+| 20 investigation questions a day | ~$0.70 |
+
+So a day of light use is **under $1**, dominated by input tokens. For reference, the
+hour of stage 7 testing before the prompt was trimmed used 4.5M input tokens, about
+$1.36. These are estimates from list prices and measured token counts, not from a
+billing report; check Billing > Reports after a day for the real figure.
+
+### Teardown
+
+`scripts/99-teardown.sh <PROJECT_ID>` deletes everything created here (written, syntax
+checked, never executed). The simplest complete cleanup is deleting the project.
 
 ## Stage 0 (docs read on 2026-12-12)
 
@@ -278,4 +354,4 @@ Details and links: `docs/TOUR.md`. The findings that matter:
    returns a tool-level error (`isError: true`, e.g. an unparseable filter); only
    transport-level failures (401) are opaque.
 9. **Console gaps:** Security tab "Not available for this agent", Topology greyed out.
-10. **Prices still unverified**: the pricing pages could not be fetched by tools.
+10. Prices were verified in stage 8 (see the summary at the top).

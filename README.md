@@ -103,6 +103,14 @@ not per user. Details, scope options and where to look: `docs/MEMORY.md`.
 
     uv run --directory agent python ../scripts/memory.py memories patient
 
+## Results and cleanup
+
+- `docs/FINDINGS.md` — summary, what works and what does not, approximate cost.
+- `docs/TOUR.md` — where to look at sessions, traces, logs, audit, memory.
+- `docs/IAM.md` — every granted role.
+- `scripts/99-teardown.sh <PROJECT_ID>` deletes everything. Destructive; it refuses to
+  run without the project ID as an argument.
+
 ## Status
 
 - [x] Stage 0. Preparation — project `sre-agent-517521`, region `us-central1`, APIs enabled
@@ -113,4 +121,4 @@ not per user. Details, scope options and where to look: `docs/MEMORY.md`.
 - [x] Stage 5. Sessions and Memory Bank — memory scoped by service, `docs/MEMORY.md`, `scripts/memory.py`
 - [x] Stage 6. Web chat — private Cloud Run service `web`, `scripts/30-deploy-web.sh`
 - [x] Stage 7. Audit and observability tour — `docs/TOUR.md`, `scripts/40-enable-audit-logs.sh`, `41-generate-activity.sh`, `42-create-alert.sh`
-- [ ] Stage 8. Wrap-up and teardown
+- [x] Stage 8. Wrap-up — summary and cost in `docs/FINDINGS.md`; `scripts/99-teardown.sh` written, NOT run
