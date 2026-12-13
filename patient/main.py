@@ -6,6 +6,9 @@ Endpoints:
     GET  /error                           -> 500 (always; a small steady background of errors)
     GET  /fault                           -> current fault mode
     POST /fault?mode=errors|latency|off   -> switch fault injection
+    GET  /metrics                         -> request counters in Prometheus text format
+                                             (used by the open-source variant in oss/;
+                                             on Cloud Run the platform's own metrics are used)
 
 Fault modes affect /ok and /slow:
     errors  -> ~80% of requests fail with 500
@@ -21,6 +24,7 @@ import json
 import os
 import random
 import sys
+import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
@@ -30,6 +34,28 @@ PROJECT = os.environ.get("GOOGLE_CLOUD_PROJECT", "")
 
 # Module-level mutable state, shared by all request threads (a plain string swap is atomic).
 fault_mode = os.environ.get("FAULT_MODE", "off")
+
+
+# Request statistics for /metrics: {(path, status): [count, total_seconds]}.
+stats: dict[tuple[str, int], list[float]] = {}
+stats_lock = threading.Lock()
+
+
+def metrics_text() -> str:
+    """Renders the counters in the Prometheus exposition format (plain text)."""
+    lines = [
+        "# TYPE patient_requests_total counter",
+        "# TYPE patient_request_duration_seconds_sum counter",
+        "# TYPE patient_fault_mode gauge",
+    ]
+    with stats_lock:
+        for (path, status), (count, seconds) in sorted(stats.items()):
+            labels = f'path="{path}",status="{status}"'
+            lines.append(f"patient_requests_total{{{labels}}} {int(count)}")
+            lines.append(f"patient_request_duration_seconds_sum{{{labels}}} {seconds:.3f}")
+    for mode in FAULT_MODES:
+        lines.append(f'patient_fault_mode{{mode="{mode}"}} {int(mode == fault_mode)}')
+    return "\n".join(lines) + "\n"
 
 
 def log(severity: str, message: str, trace_header: str = "", **fields) -> None:
@@ -59,6 +85,14 @@ class Handler(BaseHTTPRequestHandler):
         started = time.monotonic()
         url = urlparse(self.path)
         path = url.path
+        if path == "/metrics":  # not logged and not counted: it is scraped every few seconds
+            payload = metrics_text().encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; version=0.0.4")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+            return
         trace = self.headers.get("X-Cloud-Trace-Context", "")
         mode = fault_mode  # snapshot, so one request sees one consistent mode
 
@@ -104,7 +138,13 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(payload)
 
-        latency_ms = round((time.monotonic() - started) * 1000)
+        elapsed = time.monotonic() - started
+        latency_ms = round(elapsed * 1000)
+        if status != 404:  # unknown paths would create unbounded label values
+            with stats_lock:
+                entry = stats.setdefault((path, status), [0, 0.0])
+                entry[0] += 1
+                entry[1] += elapsed
         log(
             "ERROR" if status >= 500 else "INFO",
             error or f"{self.command} {path} -> {status}",

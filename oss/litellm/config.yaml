@@ -1,0 +1,25 @@
+# LiteLLM proxy: one OpenAI-compatible endpoint in front of whatever model provider is
+# configured here. The agent only knows the alias "sre-default"; switching provider
+# (Vertex AI -> Bedrock, Azure, a local Ollama ...) is an edit of this file, not of
+# the agent graph.
+model_list:
+  - model_name: sre-default
+    litellm_params:
+      model: vertex_ai/gemini-3.5-flash-lite
+      vertex_project: os.environ/GOOGLE_CLOUD_PROJECT
+      # This model is only served from the global endpoint for this project.
+      vertex_location: global
+
+litellm_settings:
+  # Request, token and spend metrics at /metrics (scraped by Alloy -> Prometheus).
+  callbacks: ["prometheus"]
+  require_auth_for_metrics_endpoint: false
+  # Ignore OpenAI-only parameters a client may send instead of failing the request.
+  drop_params: true
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+  # Agent frameworks call the model in streaming mode, and OpenAI-style streams carry
+  # no token counts unless the client asks for them. Always include them, otherwise
+  # the tracing UI shows zero tokens and no cost.
+  always_include_stream_usage: true

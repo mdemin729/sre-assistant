@@ -111,6 +111,12 @@ not per user. Details, scope options and where to look: `docs/MEMORY.md`.
 - `scripts/99-teardown.sh <PROJECT_ID>` deletes everything. Destructive; it refuses to
   run without the project ID as an argument.
 
+## Open-source variant
+
+`oss/` rebuilds the same scenario without the Google platform (Langflow graph editor,
+Langfuse, Grafana, LiteLLM, MCP servers, Docker Compose). `docs/COMPARISON.md` compares
+the two.
+
 ## Status
 
 - [x] Stage 0. Preparation — project `sre-agent-517521`, region `us-central1`, APIs enabled
@@ -122,3 +128,4 @@ not per user. Details, scope options and where to look: `docs/MEMORY.md`.
 - [x] Stage 6. Web chat — private Cloud Run service `web`, `scripts/30-deploy-web.sh`
 - [x] Stage 7. Audit and observability tour — `docs/TOUR.md`, `scripts/40-enable-audit-logs.sh`, `41-generate-activity.sh`, `42-create-alert.sh`
 - [x] Stage 8. Wrap-up — summary and cost in `docs/FINDINGS.md`; `scripts/99-teardown.sh` written, NOT run
+- [x] Open-source variant — `oss/`, comparison in `docs/COMPARISON.md`

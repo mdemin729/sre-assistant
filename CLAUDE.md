@@ -17,6 +17,12 @@ Google Cloud does as much of the work as possible. No third-party services. Libr
 only from Google (ADK, Agent Platform SDK) plus their transitive dependencies. No
 LangChain, Langfuse, custom stores, etc.
 
+Exception: `oss/` is a second, deliberately different proof of concept (same scenario
+on an open-source, cloud-agnostic stack: Langflow, Langfuse, Grafana, LiteLLM). The
+"Google only" principle and rules 1, 4-8 do not apply inside `oss/`; rule 2 (no keys or
+secrets in files or git) and the language rule do. See `oss/README.md` and
+`docs/COMPARISON.md`.
+
 ## Rules
 
 1. **Do not rely on memory about Google products.** Check the current documentation

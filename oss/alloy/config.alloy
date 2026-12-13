@@ -1,0 +1,50 @@
+// Grafana Alloy: the collector. It tails the logs of every container through the
+// Docker socket and scrapes Prometheus metrics, then ships both to the LGTM container.
+
+discovery.docker "containers" {
+  host = "unix:///var/run/docker.sock"
+}
+
+// Turn Docker metadata into Loki labels: {service="patient", container="oss-patient-1"}.
+discovery.relabel "logs" {
+  targets = discovery.docker.containers.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+}
+
+loki.source.docker "containers" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.relabel.logs.output
+  relabel_rules = discovery.relabel.logs.rules
+  forward_to    = [loki.write.lgtm.receiver]
+}
+
+loki.write "lgtm" {
+  endpoint {
+    url = "http://lgtm:3100/loki/api/v1/push"
+  }
+}
+
+prometheus.scrape "apps" {
+  targets = [
+    {"__address__" = "patient:8080", "service" = "patient"},
+    // LiteLLM serves metrics at /metrics/ (with the trailing slash).
+    {"__address__" = "litellm:4000", "service" = "litellm", "__metrics_path__" = "/metrics/"},
+  ]
+  scrape_interval = "15s"
+  forward_to      = [prometheus.remote_write.lgtm.receiver]
+}
+
+prometheus.remote_write "lgtm" {
+  endpoint {
+    url = "http://lgtm:9090/api/v1/write"
+  }
+}

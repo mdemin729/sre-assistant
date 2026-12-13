@@ -1,0 +1,168 @@
+# Open-source variant of the SRE assistant. Everything runs locally in Docker; the only
+# cloud dependency is the model (Gemini on Vertex AI, reached through LiteLLM).
+#
+#   bash scripts/init-env.sh && docker compose up -d
+#
+#   Langflow  http://localhost:7860   agent graph editor, playground, sessions
+#   Langfuse  http://localhost:3000   agent traces, sessions, users, tokens and cost
+#   Grafana   http://localhost:3001   logs (Loki), metrics (Prometheus), traces (Tempo)
+#   LiteLLM   http://localhost:4000   model gateway (OpenAI-compatible API)
+
+include:
+  # The upstream Langfuse compose file, vendored unchanged (web, worker, ClickHouse,
+  # Postgres, Redis, MinIO). Secrets come from .env.
+  - langfuse/docker-compose.yml
+
+services:
+  # ---------- the system under observation ----------
+  patient:
+    build: ../patient
+    environment:
+      PORT: "8080"
+    ports:
+      - 127.0.0.1:8081:8080
+
+  loadgen:  # replaces Cloud Scheduler: /ok and /slow every 20 s, /error every 5 min
+    image: curlimages/curl:latest
+    depends_on: [patient]
+    entrypoint: sh
+    command:
+      - -c
+      - |
+        i=0
+        while true; do
+          curl -s -o /dev/null http://patient:8080/ok
+          curl -s -o /dev/null http://patient:8080/slow
+          if [ $$((i % 15)) -eq 0 ]; then curl -s -o /dev/null http://patient:8080/error; fi
+          i=$$((i + 1)); sleep 20
+        done
+
+  # ---------- logs, metrics, traces ----------
+  lgtm:  # Grafana + Loki + Prometheus + Tempo + OpenTelemetry Collector in one image
+    image: grafana/otel-lgtm:latest
+    ports:
+      - 127.0.0.1:3001:3000
+    volumes:
+      - lgtm_data:/data
+
+  alloy:  # collector: container logs -> Loki, /metrics -> Prometheus
+    image: grafana/alloy:latest
+    depends_on: [lgtm]
+    command: run --server.http.listen-addr=0.0.0.0:12345 --storage.path=/var/lib/alloy/data /etc/alloy/config.alloy
+    volumes:
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    ports:
+      - 127.0.0.1:12345:12345
+
+  # ---------- model gateway ----------
+  litellm:
+    image: docker.litellm.ai/berriai/litellm:latest
+    command: --config /app/config.yaml
+    environment:
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
+      GOOGLE_CLOUD_PROJECT: ${GOOGLE_CLOUD_PROJECT}
+      GOOGLE_APPLICATION_CREDENTIALS: /adc/application_default_credentials.json
+    volumes:
+      - ./litellm/config.yaml:/app/config.yaml:ro
+      # gcloud Application Default Credentials, mounted read-only; nothing is copied.
+      - ${ADC_FILE}:/adc/application_default_credentials.json:ro
+    ports:
+      - 127.0.0.1:4000:4000
+
+  # ---------- agent tools (MCP servers) ----------
+  mcp-grafana:  # Grafana's official MCP server: Loki and Prometheus queries, read-only
+    image: grafana/mcp-grafana:latest
+    depends_on: [lgtm]
+    command:
+      - -t
+      - streamable-http
+      - -address
+      - 0.0.0.0:8000
+      # Requests arrive with "Host: mcp-grafana:8000" from other containers.
+      - -allowed-hosts
+      - mcp-grafana:8000
+      # Only log and metric queries: each extra tool costs prompt tokens on every call.
+      - -enabled-tools
+      - loki,prometheus
+      - -disable-write
+    environment:
+      GRAFANA_URL: http://lgtm:3000
+      GRAFANA_USERNAME: admin
+      GRAFANA_PASSWORD: admin
+
+  sre-tools:  # our own MCP server: runbooks and incident memory
+    build: ./sre-tools
+    depends_on:
+      app-db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://app:${APP_DB_PASSWORD}@app-db:5432/sre
+      RUNBOOK_DIR: /runbooks
+    volumes:
+      # The same runbooks the Google variant uses.
+      - ../agent/sre_assistant/runbooks:/runbooks:ro
+
+  app-db:  # Postgres for Langflow (flows, messages) and for the incident memory
+    image: postgres:17
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: ${APP_DB_PASSWORD}
+      POSTGRES_DB: langflow
+    volumes:
+      - app_db_data:/var/lib/postgresql/data
+      - ./app-db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d langflow"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # ---------- agent runtime and visual editor ----------
+  langflow:
+    image: langflowai/langflow:1.14.0
+    depends_on:
+      app-db:
+        condition: service_healthy
+    environment:
+      LANGFLOW_DATABASE_URL: postgresql://app:${APP_DB_PASSWORD}@app-db:5432/langflow
+      LANGFLOW_CONFIG_DIR: /app/langflow
+      LANGFLOW_AUTO_LOGIN: "false"
+      LANGFLOW_SUPERUSER: ${LANGFLOW_SUPERUSER}
+      LANGFLOW_SUPERUSER_PASSWORD: ${LANGFLOW_SUPERUSER_PASSWORD}
+      LANGFLOW_SECRET_KEY: ${LANGFLOW_SECRET_KEY}
+      # One fixed API key for callers of the flow, taken from the environment instead
+      # of being created by hand in the UI.
+      LANGFLOW_API_KEY_SOURCE: env
+      LANGFLOW_API_KEY: ${LANGFLOW_API_KEY}
+      DO_NOT_TRACK: "true"
+      # Structured logs on stdout -> Alloy -> Loki.
+      LANGFLOW_LOG_ENV: container_json
+      LANGFLOW_LOG_LEVEL: INFO
+      # Agent traces (LLM calls, tool calls, sessions, tokens) -> Langfuse.
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_INIT_PROJECT_SECRET_KEY}
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_INIT_PROJECT_PUBLIC_KEY}
+      LANGFUSE_BASE_URL: http://langfuse-web:3000
+      LANGFUSE_HOST: http://langfuse-web:3000
+      # Service telemetry (HTTP requests, flow executions) -> OpenTelemetry Collector.
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://lgtm:4318
+      OTEL_SERVICE_NAME: langflow
+      # The model gateway. Langflow reads these two as global variables.
+      OPENAI_COMPATIBLE_BASE_URL: http://litellm:4000/v1
+      OPENAI_COMPATIBLE_API_KEY: ${LITELLM_MASTER_KEY}
+      LANGFLOW_VARIABLES_TO_GET_FROM_ENVIRONMENT: OPENAI_COMPATIBLE_BASE_URL,OPENAI_COMPATIBLE_API_KEY
+      # Langflow blocks requests to private addresses by default (SSRF protection);
+      # these are our own containers.
+      LANGFLOW_SSRF_ALLOWED_HOSTS: litellm,sre-tools,mcp-grafana
+      # ... and refuses to send a key that came from the environment to a custom
+      # endpoint unless the host is allow-listed (plain http only inside this network).
+      LANGFLOW_PROVIDER_CREDENTIAL_ALLOWED_HOSTS: http://litellm
+    volumes:
+      - langflow_data:/app/langflow
+    ports:
+      - 127.0.0.1:7860:7860
+
+volumes:
+  lgtm_data:
+  app_db_data:
+  langflow_data:
