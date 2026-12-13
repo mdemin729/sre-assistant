@@ -17,6 +17,7 @@ APIS=(
   cloudtrace.googleapis.com            # agent traces
   telemetry.googleapis.com             # OpenTelemetry (OTLP) ingestion from the agent
   iam.googleapis.com                   # service accounts
+  apphub.googleapis.com                # the Agent Platform console refuses to open an agent's pages without it
 )
 
 # One call for the whole list (bash drops the comments inside the array itself).

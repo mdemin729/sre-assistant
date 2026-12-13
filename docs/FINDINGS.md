@@ -117,3 +117,6 @@ what is awkward goes here. The final summary is written in stage 8.
   default; revisit in stage 7).
 - **Prices still not verified** (runtime vCPU/GiB-hours, sessions, memory): the pricing
   pages could not be read automatically.
+- **The console needs an API the docs never mention.** Opening the deployed agent in the
+  console shows "API is not enabled: apphub.googleapis.com" (App Hub). None of the
+  quickstart / deploy pages list it. Added to `scripts/00-enable-apis.sh`.
