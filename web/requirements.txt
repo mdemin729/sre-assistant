@@ -1,0 +1,2 @@
+# The Agent Platform SDK (Google); everything else is the standard library.
+google-cloud-agentplatform>=2.2

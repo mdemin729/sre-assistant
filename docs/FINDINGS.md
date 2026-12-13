@@ -217,3 +217,29 @@ demo; a larger model would be the first thing to change for real use.
    REST paths for memories. Prices remain to be checked by hand (stage 8).
 8. The session `user_id` is whatever the caller sends (`alice@example.com` in tests);
    it is not verified against the caller's identity.
+
+## Stage 6 — Web chat
+
+1. **No "caller email" header on Cloud Run.** A private service gets the caller's ID
+   token in `Authorization` (forwarded to the container; verified in practice), and the
+   app must decode it itself. A ready-made identity header needs IAP, which was not
+   used. `web/main.py` reads `email` from the token payload without re-verifying the
+   signature, relying on Cloud Run's own check in front of the container.
+2. **The end-user identity reaches the agent only as `user_id`.** The docs show no
+   other field (labels, metadata) for it, and the platform does not verify it. In audit
+   logs the caller of the agent is the web chat's service account; the human appears
+   only in the session's `user_id` and in the web service's own request/application
+   logs. To be revisited in the stage 7 tour.
+3. **IAM on a single agent works, but not through gcloud.** The Agent Identity page
+   shows `gcloud beta ai reasoning-engines add-iam-policy-binding`; gcloud 594 has no
+   `reasoning-engines` group. The REST methods `:getIamPolicy` / `:setIamPolicy` on the
+   resource work (v1 and v1beta1), so `30-deploy-web.sh` uses curl.
+4. **No narrow predefined "invoke agent" role.** The smallest predefined role with
+   `aiplatform.reasoningEngines.query` is `roles/aiplatform.user` (far broader). A
+   custom role with `reasoningEngines.get` + `reasoningEngines.query` bound on the
+   agent resource is enough for the SDK, including session creation and streaming.
+5. **IAM propagation:** the first query ~1 minute after binding failed with 403, then
+   worked without changes.
+6. **gcloud installs components on demand:** probing `gcloud beta ...` installed the
+   `beta` component, and `gcloud run services proxy` installs `cloud-run-proxy` on
+   first use (local machine only, nothing in the project).

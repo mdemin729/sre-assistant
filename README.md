@@ -85,6 +85,17 @@ bash scripts/11-setup-load.sh         # Cloud Scheduler jobs (traffic once a min
 bash scripts/fault.sh errors          # or: latency | off | (no argument = show mode)
 ```
 
+## Web chat
+
+A private Cloud Run service (`web/`): one HTML page and a small Python backend that
+forwards messages to the agent with the Agent Platform SDK. Deploy and open:
+
+    scripts/30-deploy-web.sh
+    gcloud run services proxy web --region us-central1 --port 8080
+
+then browse http://localhost:8080. The proxy attaches your Google ID token; the backend
+reads your email from it and uses it as the session `user_id`.
+
 ## Sessions and memory
 
 The agent remembers investigation conclusions per service (scope `service=patient`),
@@ -100,6 +111,6 @@ not per user. Details, scope options and where to look: `docs/MEMORY.md`.
 - [x] Stage 3. Patient and load — `scripts/10-deploy-patient.sh`, `scripts/11-setup-load.sh`, `scripts/fault.sh`
 - [x] Stage 4. Logging / Monitoring MCP — Agent Identity with viewer roles, `scripts/21-grant-agent-roles.sh`
 - [x] Stage 5. Sessions and Memory Bank — memory scoped by service, `docs/MEMORY.md`, `scripts/memory.py`
-- [ ] Stage 6. Web chat
+- [x] Stage 6. Web chat — private Cloud Run service `web`, `scripts/30-deploy-web.sh`
 - [ ] Stage 7. Audit and observability tour
 - [ ] Stage 8. Wrap-up and teardown

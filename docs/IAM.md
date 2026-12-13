@@ -8,6 +8,10 @@ by which script.
 | `run-builder@…` (service account) | `roles/run.builder` | project | Identity for Cloud Build when deploying Cloud Run from source: read uploaded sources, write build logs, push the image. Used instead of granting roles to the default Compute Engine account. | `05-setup-build-sa.sh` |
 | `patient-run@…` (service account) | _none_ | — | Runtime identity of the `patient` service. It only writes to stdout, so it needs no roles. | `10-deploy-patient.sh` |
 | `patient-invoker@…` (service account) | `roles/run.invoker` | the `patient` Cloud Run service only | Lets Cloud Scheduler jobs call the private `patient` service with an OIDC token. | `11-setup-load.sh` |
+| `web-chat@…` (service account) | `projects/sre-agent-517521/roles/sreAgentInvoker` (custom: `aiplatform.reasoningEngines.get`, `aiplatform.reasoningEngines.query`) | the `sre-assistant` agent resource only (not the project) | Runtime identity of the web chat. It may read and query this one agent; it cannot call models, read logs, or touch other agents. Sessions are created through the agent (`:query`), so no session role is needed. | `30-deploy-web.sh` |
+
+Humans opening the web chat need `roles/run.invoker` on the `web` Cloud Run service
+(a project owner already has it). Not granted by the scripts.
 
 ### The agent (Agent Identity)
 
