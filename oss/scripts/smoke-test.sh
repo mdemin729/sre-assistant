@@ -54,14 +54,19 @@ A5="$(curl -s -m 300 -X POST http://localhost:8090/api/chat -H 'Content-Type: ap
 check "web chat returns an answer"                   has "${A5}" "runbook|\\.md"
 check "web chat session carries the user name"       has "${A5}" "\"session_id\": \"${RUN}-dave:"
 
-echo "== observability backends (waiting 40 s for ingestion)"
-sleep 40
-OBS="$(curl -s -u "${LF_AUTH}" "http://localhost:3000/api/public/v2/observations?limit=100&type=GENERATION&fields=core,basic,usage,model")"
-check "Langfuse has model calls of this run with tokens and cost" python -c "
+echo "== observability backends (Langfuse ingestion is asynchronous: poll for up to 3 min)"
+# Right after a cold start the Langfuse worker can take well over a minute to process
+# the first batch, so poll instead of sleeping a fixed time.
+lf_has_run() {
+  curl -s -u "${LF_AUTH}" "http://localhost:3000/api/public/v2/observations?limit=100&type=GENERATION&fields=core,basic,usage,model" \
+  | python -c "
 import json, sys
-rows = [o for o in json.loads(sys.argv[1])['data'] if (o.get('sessionId') or '').startswith('${RUN}-')]
+rows = [o for o in json.load(sys.stdin)['data'] if (o.get('sessionId') or '').startswith('${RUN}-')]
 assert rows and any((o.get('usageDetails') or {}).get('input', 0) > 0 and (o.get('totalCost') or 0) > 0 for o in rows)
-" "${OBS}"
+" 2>/dev/null
+}
+for _ in $(seq 1 18); do lf_has_run && break; sleep 10; done
+check "Langfuse has model calls of this run with tokens and cost" lf_has_run
 check "Loki has the patient's error logs" bash -c "curl -sf ${GF[*]} -G 'http://localhost:3001/api/datasources/proxy/uid/loki/loki/api/v1/query_range' --data-urlencode 'query={service=\"patient\"} |= \"injected failure\"' --data-urlencode 'limit=5' | grep -q 'injected failure'"
 check "Loki has the web chat's request log" bash -c "curl -sf ${GF[*]} -G 'http://localhost:3001/api/datasources/proxy/uid/loki/loki/api/v1/query_range' --data-urlencode 'query={service=\"web\"} |= \"${RUN}-dave\"' --data-urlencode 'limit=5' | grep -q '${RUN}-dave'"
 check "Prometheus has patient metrics with HTTP 500" bash -c "curl -sf ${GF[*]} -G 'http://localhost:3001/api/datasources/proxy/uid/prometheus/api/v1/query' --data-urlencode 'query=sum(patient_requests_total{status=\"500\"})' | grep -q '\"value\"'"

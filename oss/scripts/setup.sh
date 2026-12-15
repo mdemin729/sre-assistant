@@ -94,8 +94,16 @@ done
 
 # ---------- 3. Langfuse: model price (USD per token; Gemini 3.5 Flash-Lite list price) ----------
 LF_AUTH="${LANGFUSE_INIT_PROJECT_PUBLIC_KEY}:${LANGFUSE_INIT_PROJECT_SECRET_KEY}"
-if curl -sS -u "${LF_AUTH}" "${LANGFUSE}/api/public/models?limit=100" \
-   | python -c 'import json,sys; sys.exit(0 if any(m["modelName"]=="sre-default" for m in json.load(sys.stdin)["data"]) else 1)'; then
+# The list is paginated and Langfuse ships hundreds of built-in models, so walk all pages.
+lf_model_exists() {
+  local page=1 out
+  while :; do
+    out=$(curl -sS -u "${LF_AUTH}" "${LANGFUSE}/api/public/models?limit=100&page=${page}" \
+      | python -c 'import json,sys; d=json.load(sys.stdin); print("found" if any(m["modelName"]=="sre-default" for m in d["data"]) else ("more" if d["meta"]["page"]<d["meta"]["totalPages"] else "none"))')
+    case "${out}" in found) return 0 ;; more) page=$((page+1)) ;; *) return 1 ;; esac
+  done
+}
+if lf_model_exists; then
   echo ">> Langfuse model price already defined"
 else
   curl -sSf -u "${LF_AUTH}" -X POST "${LANGFUSE}/api/public/models" -H 'Content-Type: application/json' \

@@ -20,6 +20,7 @@ include:
 services:
   # ---------- the system under observation ----------
   patient:
+    restart: unless-stopped  # come back after a reboot, like the Langfuse services
     build: ../patient
     environment:
       PORT: "8080"
@@ -27,6 +28,7 @@ services:
       - 127.0.0.1:8081:8080
 
   loadgen:  # replaces Cloud Scheduler: /ok and /slow every 20 s, /error every 5 min
+    restart: unless-stopped  # come back after a reboot, like the Langfuse services
     image: curlimages/curl:8.24.0
     depends_on: [patient]
     entrypoint: sh
@@ -43,6 +45,7 @@ services:
 
   # ---------- logs, metrics, traces ----------
   lgtm:  # Grafana + Loki + Prometheus + Tempo + OpenTelemetry Collector in one image
+    restart: unless-stopped  # come back after a reboot, like the Langfuse services
     image: grafana/otel-lgtm:0.43.0
     environment:
       # The image ships with admin/admin and anonymous admin access; close both.
@@ -54,6 +57,7 @@ services:
       - lgtm_data:/data
 
   alloy:  # collector: container logs -> Loki, /metrics -> Prometheus
+    restart: unless-stopped  # come back after a reboot, like the Langfuse services
     image: grafana/alloy:v1.22.1
     depends_on: [lgtm]
     command: run --server.http.listen-addr=0.0.0.0:12345 --storage.path=/var/lib/alloy/data /etc/alloy/config.alloy
@@ -65,6 +69,7 @@ services:
 
   # ---------- model gateway ----------
   litellm:
+    restart: unless-stopped  # come back after a reboot, like the Langfuse services
     # LiteLLM 1.113.4
     image: docker.litellm.ai/berriai/litellm@sha256:81d3e9bd0f7f2009b8da0fcf2c047f8b83b1dabbd040e62db613cb43ea597bed
     command: --config /app/config.yaml
@@ -90,6 +95,7 @@ services:
 
   # ---------- agent tools (MCP servers) ----------
   mcp-grafana:  # Grafana's official MCP server: Loki and Prometheus queries, read-only
+    restart: unless-stopped  # come back after a reboot, like the Langfuse services
     # mcp-grafana 2.8.0
     image: grafana/mcp-grafana@sha256:5af02929876fa1d448de12fe222c43205acb5e3bb026fc08942a6225214a283a
     depends_on: [lgtm]
@@ -112,6 +118,7 @@ services:
       GRAFANA_PASSWORD: ${GRAFANA_AGENT_PASSWORD}
 
   sre-tools:  # our own MCP server: runbooks and incident memory
+    restart: unless-stopped  # come back after a reboot, like the Langfuse services
     build: ./sre-tools
     depends_on:
       app-db:
@@ -124,6 +131,7 @@ services:
       - ../agent/sre_assistant/runbooks:/runbooks:ro
 
   app-db:  # Postgres for Langflow (flows, messages) and for the incident memory
+    restart: unless-stopped  # come back after a reboot, like the Langfuse services
     image: postgres:17
     environment:
       POSTGRES_USER: app
@@ -140,6 +148,7 @@ services:
 
   # ---------- end-user chat ----------
   web:
+    restart: unless-stopped  # come back after a reboot, like the Langfuse services
     build: ./web
     depends_on: [langflow]
     environment:
@@ -150,6 +159,7 @@ services:
 
   # ---------- agent runtime and visual editor ----------
   langflow:
+    restart: unless-stopped  # come back after a reboot, like the Langfuse services
     image: langflowai/langflow:1.14.0
     depends_on:
       app-db:
