@@ -32,6 +32,52 @@ The comparison with the Google platform is in [`../docs/COMPARISON.md`](../docs/
  patient, all containers ── stdout ──► Alloy ──► Loki        /metrics ──► Alloy ──► Prometheus
 ```
 
+## How the components connect
+
+The components are not isolated: they form one chain on a shared Docker network, with
+Langflow in the middle.
+
+```
+web chat :8090 ─┐
+ask.sh ─────────┼─► Langflow (agents, graphs)
+Playground ─────┘      │
+                       ├─► LiteLLM ─► Vertex AI (Gemini, via ADC)
+                       ├─► MCP sre-tools ─► Postgres (runbooks, incident memory)
+                       ├─► MCP grafana ─► Grafana ─► Loki (logs), Prometheus (metrics)
+                       ├─► Langfuse (traces, sessions, tokens, cost)
+                       └─► Tempo (the same traces over OpenTelemetry)
+
+loadgen ─► patient ─┐
+                    ├─ Alloy tails container logs ─► Loki
+LiteLLM ────────────┘  and scrapes patient and LiteLLM metrics ─► Prometheus
+```
+
+- **Langflow → LiteLLM.** Agents call the model through the gateway under the alias
+  `sre-default`; LiteLLM maps it to `gemini-3.5-flash-lite` on Vertex AI. Changing the
+  model or the provider is an edit in `litellm/config.yaml`; the graphs stay untouched.
+- **Langflow → Langfuse.** Langflow itself sends a trace of every run (graph nodes, model
+  calls, tool calls). It is switched on by the Langfuse keys in Langflow's environment.
+- **LiteLLM and Langfuse are not connected directly.** Token counts reach Langfuse inside
+  the model response that LiteLLM returns to Langflow. Each computes cost on its own:
+  LiteLLM from the prices in its config, Langfuse from the model price defined by
+  `scripts/setup.sh`. The totals in the two UIs are close but independent.
+- **Langflow → tools over MCP.** `sre-tools` (ours) serves runbooks and the incident
+  memory from Postgres. `mcp-grafana` (official) gives the agent log and metric queries;
+  it talks to Grafana under a separate read-only (Viewer) account.
+- **Telemetry collection.** Alloy tails the logs of all containers into Loki and scrapes
+  the metrics of `patient` and LiteLLM into Prometheus. Grafana is the single window onto
+  Loki, Prometheus and Tempo, which is why the dashboard shows service metrics next to
+  token usage.
+- **Web chat** is a thin layer: it forwards the question to the Langflow API and adds the
+  user name, which then shows up in the Langfuse session id.
+- **Postgres `app-db`** is shared by three consumers: Langflow (flows, messages), the
+  incident memory, and LiteLLM (keys, spend log). Langfuse has its own separate storage
+  (Postgres, ClickHouse, MinIO, Redis).
+
+If Langfuse or Grafana is down, the agents still answer and only observability is lost
+(except the log and metric tool, which goes through Grafana). Without LiteLLM or Langflow
+the system does not answer.
+
 ## Run
 
 Requirements: Docker with Compose (17 containers, about 6 GiB of RAM), bash, openssl,
