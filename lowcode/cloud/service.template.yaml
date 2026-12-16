@@ -13,19 +13,25 @@ metadata:
   name: ${SERVICE}
   annotations:
     run.googleapis.com/ingress: all
+    # Identity-Aware Proxy in front of the service. It must be declared here: applying
+    # this file without the annotation switches IAP off. Who may sign in is granted by
+    # scripts/33-enable-iap.sh.
+    run.googleapis.com/iap-enabled: "true"
 spec:
   template:
     metadata:
       annotations:
-        # Scale to zero when idle; one instance at most (Langflow keeps a per-instance
+        # Scale to zero when idle (MIN_INSTANCES=1 keeps it warm, at a standing cost);
+        # one instance at most (Langflow keeps a per-instance
         # cache and would need Redis to run several).
-        autoscaling.knative.dev/minScale: "0"
+        autoscaling.knative.dev/minScale: "${MIN_INSTANCES}"
         autoscaling.knative.dev/maxScale: "1"
         run.googleapis.com/execution-environment: gen2
         run.googleapis.com/startup-cpu-boost: "true"
         run.googleapis.com/cloudsql-instances: ${SQL_CONNECTION}
-        # Start the sidecars first: Langflow needs both from its first request.
-        run.googleapis.com/container-dependencies: '{"langflow":["litellm","otel"]}'
+        # No start ordering between the containers: LiteLLM alone needs about 90 s to
+        # boot, and Langflow (the slowest) only needs it at the first model call. Started
+        # in parallel, a cold start is as long as Langflow's own boot.
     spec:
       serviceAccountName: ${SA}
       timeoutSeconds: 900
@@ -37,8 +43,8 @@ spec:
             - containerPort: 7860
           resources:
             limits:
-              cpu: "2"
-              memory: 3Gi
+              cpu: "4"
+              memory: 4Gi
           startupProbe:
             httpGet:
               path: /health
@@ -62,6 +68,8 @@ spec:
             - {name: LANGFLOW_API_KEY_SOURCE, value: env}
             - {name: LANGFLOW_CONFIG_DIR, value: /tmp/langflow}
             - {name: DO_NOT_TRACK, value: "true"}
+            # Do not write Langflow's example flows into the database at every start.
+            - {name: LANGFLOW_CREATE_STARTER_PROJECTS, value: "false"}
             # JSON lines on stdout: Cloud Run sends them to Cloud Logging as they are.
             - {name: LANGFLOW_LOG_ENV, value: container_json}
             - {name: LANGFLOW_LOG_LEVEL, value: INFO}

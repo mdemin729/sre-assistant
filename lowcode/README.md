@@ -15,7 +15,7 @@ account keys anywhere.
 | 1 | Local stack; Gemini via ADC; BigQuery and GitHub nodes; three demo flows; telemetry to Cloud Trace / Monitoring | done |
 | 2 | Slack, Jira, Google Docs (accounts and OAuth apps are created by the owner: `docs/ACCOUNTS.md`) | waiting for accounts |
 | 3 | Long-term agent memory in Memory Bank: `Remember` and `Recall` nodes | done |
-| 4 | Cloud Run + Cloud SQL + Secret Manager + Identity-Aware Proxy | deployed; flows verified in the cloud before IAP was switched on; sign-in through IAP not yet verified by a person |
+| 4 | Cloud Run + Cloud SQL + Secret Manager + Identity-Aware Proxy | done: flows verified in the cloud; Google sign-in through IAP opens Langflow with an automatically created user |
 
 ## Target architecture
 
@@ -106,8 +106,15 @@ Known limits of this stage:
 - With IAP on, `gcloud run services proxy` is redirected to the Google sign-in page like
   any other caller, so `TARGET=cloud` scripts work only before `33-enable-iap.sh` or
   after `gcloud run services update lowcode --region us-central1 --no-iap`.
-- The first request after idle takes about a minute and a half: the instance starts
-  from zero and Langflow is slow to boot.
+- A cold start takes about two minutes (Langflow's own boot; it was over four minutes
+  while the containers were started one after another). Cloud Run gives up on a waiting
+  request sooner than that and answers "Rate exceeded" (429): reload after a minute or
+  two. For a demo keep one instance warm: `MIN_INSTANCES=1 bash scripts/32-deploy.sh`
+  (billed while idle), and deploy again without it afterwards.
+- `gcloud run services replace` applies the whole service description: IAP stays on
+  only because the template declares it.
+- A person who signs in through IAP gets their own, empty Langflow workspace. The demo
+  flows were imported for `admin`; import them from `flows/` by drag and drop.
 - Langflow's JSON logs carry `level`, not `severity`, so Cloud Logging shows them
   without a severity.
 - The admin password of the cloud instance is in Secret Manager:
