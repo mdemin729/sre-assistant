@@ -8,7 +8,8 @@ cd "$(dirname "$0")/.."
 source scripts/cloud-env.sh
 TAG="${1:-$(cat cloud/.image-tag.local)}"
 MEMORY_BANK="$(grep -E '^MEMORY_BANK=' .env | cut -d= -f2-)"
-export PROJECT PROJECT_NUMBER REGION SERVICE SA SQL_CONNECTION IMAGES TAG MEMORY_BANK
+LANGFLOW_JIRA_CLOUD_ID="$(grep -E '^LANGFLOW_JIRA_CLOUD_ID=' .env | cut -d= -f2- || true)"
+export PROJECT PROJECT_NUMBER REGION SERVICE SA SQL_CONNECTION IMAGES TAG MEMORY_BANK LANGFLOW_JIRA_CLOUD_ID
 
 RENDERED="$(mktemp)"
 trap 'rm -f "${RENDERED}"' EXIT

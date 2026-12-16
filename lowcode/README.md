@@ -98,6 +98,11 @@ What is where:
 
 Known limits of this stage:
 
+- IAP's default Google-managed OAuth client admits only members of the project's
+  organization. A person with a consumer account (gmail.com) passes Google sign-in and
+  then gets "You don't have access", even with `roles/iap.httpsResourceAccessor`.
+  External people need a custom OAuth client with the consent screen audience set to
+  External (Cloud Run > service > Security > IAP > Edit policy > Configure in IAP).
 - With IAP on, `gcloud run services proxy` is redirected to the Google sign-in page like
   any other caller, so `TARGET=cloud` scripts work only before `33-enable-iap.sh` or
   after `gcloud run services update lowcode --region us-central1 --no-iap`.

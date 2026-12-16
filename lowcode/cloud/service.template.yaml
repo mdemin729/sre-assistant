@@ -67,6 +67,7 @@ spec:
             - {name: LANGFLOW_LOG_LEVEL, value: INFO}
             - {name: GOOGLE_CLOUD_PROJECT, value: "${PROJECT}"}
             - {name: MEMORY_BANK, value: "${MEMORY_BANK}"}
+            - {name: LANGFLOW_JIRA_CLOUD_ID, value: "${LANGFLOW_JIRA_CLOUD_ID}"}
             - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://localhost:4318"}
             - {name: OTEL_SERVICE_NAME, value: langflow}
             - {name: OPENAI_COMPATIBLE_BASE_URL, value: "http://localhost:4000/v1"}

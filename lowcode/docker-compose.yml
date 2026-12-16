@@ -84,6 +84,8 @@ services:
       # Long-term memory: resource name of the Memory Bank instance
       # (scripts/20-create-memory-bank.sh writes it to .env).
       MEMORY_BANK: ${MEMORY_BANK:-}
+      # Jira: Langflow binds its Jira connection to exactly one site (an id, not a secret).
+      LANGFLOW_JIRA_CLOUD_ID: ${LANGFLOW_JIRA_CLOUD_ID:-}
       # Service telemetry (flow runs, HTTP, SQL) -> collector -> Cloud Trace.
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel:4318
       OTEL_SERVICE_NAME: langflow
