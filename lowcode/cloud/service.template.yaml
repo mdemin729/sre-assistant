@@ -27,6 +27,10 @@ spec:
         autoscaling.knative.dev/minScale: "${MIN_INSTANCES}"
         autoscaling.knative.dev/maxScale: "1"
         run.googleapis.com/execution-environment: gen2
+        # Changes at every deploy, so each deploy starts a new revision. Secrets are read
+        # when an instance starts: without this, a deploy after a secret change would
+        # leave the running instance with the old value.
+        lowcode/deployed-at: "${DEPLOYED_AT}"
         run.googleapis.com/startup-cpu-boost: "true"
         run.googleapis.com/cloudsql-instances: ${SQL_CONNECTION}
         # No start ordering between the containers: LiteLLM alone needs about 90 s to
