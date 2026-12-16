@@ -81,6 +81,9 @@ services:
       # Google identity for those nodes: ADC, mounted read-only.
       GOOGLE_CLOUD_PROJECT: ${GOOGLE_CLOUD_PROJECT}
       GOOGLE_APPLICATION_CREDENTIALS: /adc/application_default_credentials.json
+      # Long-term memory: resource name of the Memory Bank instance
+      # (scripts/20-create-memory-bank.sh writes it to .env).
+      MEMORY_BANK: ${MEMORY_BANK:-}
       # Service telemetry (flow runs, HTTP, SQL) -> collector -> Cloud Trace.
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel:4318
       OTEL_SERVICE_NAME: langflow

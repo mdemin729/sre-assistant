@@ -1,12 +1,12 @@
 {
- "name": "Research assistant (BigQuery + GitHub)",
- "description": "One agent over several data sources: BigQuery tables and GitHub repositories.",
+ "name": "Research assistant (BigQuery + GitHub + memory)",
+ "description": "One agent over several data sources, with long-term memory in Google Cloud Memory Bank.",
  "endpoint_name": "research-assistant",
  "data": {
   "nodes": [
    {
     "data": {
-     "id": "ChatInput-7cvEP",
+     "id": "ChatInput-c58lw",
      "node": {
       "base_classes": [
        "Message"
@@ -272,7 +272,7 @@
      "type": "ChatInput"
     },
     "dragging": false,
-    "id": "ChatInput-7cvEP",
+    "id": "ChatInput-c58lw",
     "position": {
      "x": 0,
      "y": 300
@@ -284,14 +284,424 @@
     }
    },
    {
-    "id": "BigQueryDescribe-FiP8m",
+    "id": "MemoryBankRecall-FJ61Y",
     "type": "genericNode",
     "position": {
      "x": 400,
      "y": 40
     },
     "data": {
-     "id": "BigQueryDescribe-FiP8m",
+     "id": "MemoryBankRecall-FJ61Y",
+     "type": "MemoryBankRecall",
+     "showNode": true,
+     "node": {
+      "template": {
+       "_type": "Component",
+       "code": {
+        "type": "code",
+        "required": true,
+        "placeholder": "",
+        "list": false,
+        "show": true,
+        "multiline": true,
+        "value": "\"\"\"Search Agent Platform Memory Bank for facts saved in earlier conversations.\n\nSee memory_bank_remember.py for the background. One node per file.\n\"\"\"\n\nimport os\n\nimport google.auth\nfrom google.auth.transport.requests import AuthorizedSession\nfrom lfx.custom import Component\nfrom lfx.io import IntInput, MessageTextInput, Output\nfrom lfx.schema.data import Data\n\n\ndef _call(method: str, path: str, body: dict | None = None) -> dict:\n    bank = os.environ.get(\"MEMORY_BANK\", \"\")\n    if not bank:\n        msg = \"MEMORY_BANK is not set. Run scripts/20-create-memory-bank.sh and restart Langflow.\"\n        raise ValueError(msg)\n    location = bank.split(\"/locations/\")[1].split(\"/\")[0]\n    credentials, _ = google.auth.default(scopes=[\"https://www.googleapis.com/auth/cloud-platform\"])\n    session = AuthorizedSession(credentials)\n    url = f\"https://{location}-aiplatform.googleapis.com/v1beta1/{path.replace('{bank}', bank)}\"\n    headers = {\"x-goog-user-project\": os.environ.get(\"GOOGLE_CLOUD_PROJECT\", \"\")}\n    response = session.request(method, url, json=body, headers=headers, timeout=60)\n    if response.status_code >= 400:  # noqa: PLR2004\n        msg = f\"Memory Bank error {response.status_code}: {response.text[:300]}\"\n        raise ValueError(msg)\n    return response.json()\n\n\nclass MemoryBankRecall(Component):\n    display_name = \"Memory Bank: Recall\"\n    description = \"Search long-term memory (Google Cloud Memory Bank) for facts saved in earlier conversations.\"\n    name = \"MemoryBankRecall\"\n    icon = \"Google\"\n\n    inputs = [\n        MessageTextInput(\n            name=\"query\",\n            display_name=\"What to look for\",\n            info=\"A topic or question. The most similar saved facts are returned.\",\n            required=True,\n            tool_mode=True,\n        ),\n        MessageTextInput(\n            name=\"space\",\n            display_name=\"Memory Space\",\n            info=\"Who shares these memories. Flows with the same space see the same memories.\",\n            value=\"team\",\n            advanced=True,\n        ),\n        IntInput(name=\"top_k\", display_name=\"Max Facts\", value=5, advanced=True),\n    ]\n\n    outputs = [Output(display_name=\"Memories\", name=\"memories\", method=\"recall\")]\n\n    def recall(self) -> Data:\n        space = str(self.space or \"team\").strip() or \"team\"\n        body = {\n            \"scope\": {\"space\": space},\n            \"similaritySearchParams\": {\"searchQuery\": str(self.query).strip(), \"topK\": int(self.top_k)},\n        }\n        found = _call(\"POST\", \"{bank}/memories:retrieve\", body).get(\"retrievedMemories\", [])\n        facts = [{\"fact\": m[\"memory\"][\"fact\"], \"saved_at\": m[\"memory\"].get(\"updateTime\", \"\")} for m in found]\n        self.status = f\"{len(facts)} facts\"\n        return Data(data={\"space\": space, \"memories\": facts})\n",
+        "fileTypes": [],
+        "file_path": "",
+        "password": false,
+        "name": "code",
+        "advanced": true,
+        "api_editable": false,
+        "dynamic": true,
+        "info": "",
+        "load_from_db": false,
+        "title_case": false
+       },
+       "query": {
+        "tool_mode": true,
+        "trace_as_input": true,
+        "trace_as_metadata": true,
+        "load_from_db": false,
+        "list": false,
+        "list_add_label": "Add More",
+        "override_skip": false,
+        "required": true,
+        "placeholder": "",
+        "show": true,
+        "name": "query",
+        "value": "",
+        "display_name": "What to look for",
+        "advanced": false,
+        "api_editable": false,
+        "input_types": [
+         "Message"
+        ],
+        "dynamic": false,
+        "info": "A topic or question. The most similar saved facts are returned.",
+        "title_case": false,
+        "track_in_telemetry": false,
+        "type": "str",
+        "_input_type": "MessageTextInput"
+       },
+       "space": {
+        "tool_mode": false,
+        "trace_as_input": true,
+        "trace_as_metadata": true,
+        "load_from_db": false,
+        "list": false,
+        "list_add_label": "Add More",
+        "override_skip": false,
+        "required": false,
+        "placeholder": "",
+        "show": true,
+        "name": "space",
+        "value": "team",
+        "display_name": "Memory Space",
+        "advanced": true,
+        "api_editable": false,
+        "input_types": [
+         "Message"
+        ],
+        "dynamic": false,
+        "info": "Who shares these memories. Flows with the same space see the same memories.",
+        "title_case": false,
+        "track_in_telemetry": false,
+        "type": "str",
+        "_input_type": "MessageTextInput"
+       },
+       "top_k": {
+        "tool_mode": false,
+        "trace_as_metadata": true,
+        "list": false,
+        "list_add_label": "Add More",
+        "override_skip": false,
+        "required": false,
+        "placeholder": "",
+        "show": true,
+        "name": "top_k",
+        "value": 5,
+        "display_name": "Max Facts",
+        "advanced": true,
+        "api_editable": false,
+        "dynamic": false,
+        "info": "",
+        "title_case": false,
+        "track_in_telemetry": true,
+        "type": "int",
+        "_input_type": "IntInput"
+       },
+       "tools_metadata": {
+        "tool_mode": false,
+        "trace_as_metadata": true,
+        "is_list": true,
+        "list_add_label": "Add More",
+        "override_skip": false,
+        "required": false,
+        "placeholder": "",
+        "show": true,
+        "name": "tools_metadata",
+        "value": [
+         {
+          "name": "recall",
+          "description": "Search long-term memory (Google Cloud Memory Bank) for facts saved in earlier conversations.",
+          "tags": [
+           "recall"
+          ],
+          "status": true,
+          "approval_actions": [],
+          "display_name": "recall",
+          "display_description": "Search long-term memory (Google Cloud Memory Bank) for facts saved in earlier conversations.",
+          "readonly": false,
+          "args": {
+           "query": {
+            "description": "A topic or question. The most similar saved facts are returned.",
+            "title": "Query",
+            "type": "string"
+           }
+          }
+         }
+        ],
+        "display_name": "Actions",
+        "advanced": false,
+        "api_editable": false,
+        "dynamic": false,
+        "info": "Modify tool names and descriptions to help agents understand when to use each tool.",
+        "real_time_refresh": true,
+        "title_case": false,
+        "track_in_telemetry": false,
+        "type": "tools",
+        "_input_type": "ToolsInput"
+       }
+      },
+      "description": "Search long-term memory (Google Cloud Memory Bank) for facts saved in earlier conversations.",
+      "icon": "Google",
+      "base_classes": [
+       "JSON"
+      ],
+      "display_name": "Memory Bank: Recall",
+      "documentation": "",
+      "minimized": false,
+      "custom_fields": {},
+      "output_types": [],
+      "pinned": false,
+      "conditional_paths": [],
+      "frozen": false,
+      "outputs": [
+       {
+        "types": [
+         "Tool"
+        ],
+        "selected": "Tool",
+        "name": "component_as_tool",
+        "hidden": null,
+        "display_name": "Toolset",
+        "method": "to_toolkit",
+        "value": "__UNDEFINED__",
+        "cache": true,
+        "required_inputs": null,
+        "allows_loop": false,
+        "loop_types": null,
+        "group_outputs": false,
+        "options": null,
+        "tool_mode": true
+       }
+      ],
+      "field_order": [
+       "query",
+       "space",
+       "top_k"
+      ],
+      "beta": false,
+      "legacy": false,
+      "edited": false,
+      "metadata": {
+       "component_class_name": "MemoryBankRecall",
+       "module": "custom_components.memory_bank_recall",
+       "code_hash": "c763defb3d3c",
+       "dependencies": {
+        "total_dependencies": 2,
+        "dependencies": [
+         {
+          "name": "google",
+          "version": "2.25.2"
+         },
+         {
+          "name": "lfx",
+          "version": "1.14.0"
+         }
+        ]
+       }
+      },
+      "tool_mode": true
+     }
+    },
+    "measured": {
+     "width": 320,
+     "height": 300
+    }
+   },
+   {
+    "id": "MemoryBankRemember-SfL4e",
+    "type": "genericNode",
+    "position": {
+     "x": 400,
+     "y": 420
+    },
+    "data": {
+     "id": "MemoryBankRemember-SfL4e",
+     "type": "MemoryBankRemember",
+     "showNode": true,
+     "node": {
+      "template": {
+       "_type": "Component",
+       "code": {
+        "type": "code",
+        "required": true,
+        "placeholder": "",
+        "list": false,
+        "show": true,
+        "multiline": true,
+        "value": "\"\"\"Save a fact to Agent Platform Memory Bank (long-term memory shared between sessions).\n\nMemory Bank is normally used from ADK agents, but it is a plain REST API of an Agent\nPlatform instance, so any application can call it. Authentication: Application Default\nCredentials. The instance is created by scripts/20-create-memory-bank.sh and its\nresource name arrives in the MEMORY_BANK environment variable.\n\nMemories are grouped by a scope (a small key/value map). This node uses one key,\n`space`: everybody who uses the same space shares the memories. Memory Bank itself\nmerges a new fact with similar existing ones (consolidation).\n\nOne node per file: see bigquery_query.py.\n\"\"\"\n\nimport os\nimport time\n\nimport google.auth\nfrom google.auth.transport.requests import AuthorizedSession\nfrom lfx.custom import Component\nfrom lfx.io import MessageTextInput, Output\nfrom lfx.schema.data import Data\n\n\ndef _call(method: str, path: str, body: dict | None = None) -> dict:\n    bank = os.environ.get(\"MEMORY_BANK\", \"\")\n    if not bank:\n        msg = \"MEMORY_BANK is not set. Run scripts/20-create-memory-bank.sh and restart Langflow.\"\n        raise ValueError(msg)\n    location = bank.split(\"/locations/\")[1].split(\"/\")[0]\n    credentials, _ = google.auth.default(scopes=[\"https://www.googleapis.com/auth/cloud-platform\"])\n    session = AuthorizedSession(credentials)\n    url = f\"https://{location}-aiplatform.googleapis.com/v1beta1/{path.replace('{bank}', bank)}\"\n    headers = {\"x-goog-user-project\": os.environ.get(\"GOOGLE_CLOUD_PROJECT\", \"\")}\n    response = session.request(method, url, json=body, headers=headers, timeout=60)\n    if response.status_code >= 400:  # noqa: PLR2004\n        msg = f\"Memory Bank error {response.status_code}: {response.text[:300]}\"\n        raise ValueError(msg)\n    return response.json()\n\n\nclass MemoryBankRemember(Component):\n    display_name = \"Memory Bank: Remember\"\n    description = \"Save a fact worth keeping for future conversations to long-term memory (Google Cloud Memory Bank).\"\n    name = \"MemoryBankRemember\"\n    icon = \"Google\"\n\n    inputs = [\n        MessageTextInput(\n            name=\"fact\",\n            display_name=\"Fact\",\n            info=\"One self-contained sentence: a preference, a decision, a definition, a finding.\",\n            required=True,\n            tool_mode=True,\n        ),\n        MessageTextInput(\n            name=\"space\",\n            display_name=\"Memory Space\",\n            info=\"Who shares these memories. Flows with the same space see the same memories.\",\n            value=\"team\",\n            advanced=True,\n        ),\n    ]\n\n    outputs = [Output(display_name=\"Result\", name=\"result\", method=\"remember\")]\n\n    def remember(self) -> Data:\n        fact = str(self.fact).strip()\n        if not fact:\n            msg = \"The fact is empty.\"\n            raise ValueError(msg)\n        space = str(self.space or \"team\").strip() or \"team\"\n        operation = _call(\n            \"POST\",\n            \"{bank}/memories:generate\",\n            {\"directMemoriesSource\": {\"directMemories\": [{\"fact\": fact}]}, \"scope\": {\"space\": space}},\n        )\n        # generate is a long-running operation: poll it briefly so the flow can report the outcome.\n        for _ in range(15):\n            if operation.get(\"done\"):\n                break\n            time.sleep(2)\n            operation = _call(\"GET\", operation[\"name\"])\n        actions = [m.get(\"action\", \"\") for m in operation.get(\"response\", {}).get(\"generatedMemories\", [])]\n        self.status = \", \".join(actions) or \"accepted\"\n        return Data(data={\"saved\": fact, \"space\": space, \"outcome\": actions or [\"accepted, still processing\"]})\n",
+        "fileTypes": [],
+        "file_path": "",
+        "password": false,
+        "name": "code",
+        "advanced": true,
+        "api_editable": false,
+        "dynamic": true,
+        "info": "",
+        "load_from_db": false,
+        "title_case": false
+       },
+       "fact": {
+        "tool_mode": true,
+        "trace_as_input": true,
+        "trace_as_metadata": true,
+        "load_from_db": false,
+        "list": false,
+        "list_add_label": "Add More",
+        "override_skip": false,
+        "required": true,
+        "placeholder": "",
+        "show": true,
+        "name": "fact",
+        "value": "",
+        "display_name": "Fact",
+        "advanced": false,
+        "api_editable": false,
+        "input_types": [
+         "Message"
+        ],
+        "dynamic": false,
+        "info": "One self-contained sentence: a preference, a decision, a definition, a finding.",
+        "title_case": false,
+        "track_in_telemetry": false,
+        "type": "str",
+        "_input_type": "MessageTextInput"
+       },
+       "space": {
+        "tool_mode": false,
+        "trace_as_input": true,
+        "trace_as_metadata": true,
+        "load_from_db": false,
+        "list": false,
+        "list_add_label": "Add More",
+        "override_skip": false,
+        "required": false,
+        "placeholder": "",
+        "show": true,
+        "name": "space",
+        "value": "team",
+        "display_name": "Memory Space",
+        "advanced": true,
+        "api_editable": false,
+        "input_types": [
+         "Message"
+        ],
+        "dynamic": false,
+        "info": "Who shares these memories. Flows with the same space see the same memories.",
+        "title_case": false,
+        "track_in_telemetry": false,
+        "type": "str",
+        "_input_type": "MessageTextInput"
+       },
+       "tools_metadata": {
+        "tool_mode": false,
+        "trace_as_metadata": true,
+        "is_list": true,
+        "list_add_label": "Add More",
+        "override_skip": false,
+        "required": false,
+        "placeholder": "",
+        "show": true,
+        "name": "tools_metadata",
+        "value": [
+         {
+          "name": "remember",
+          "description": "Save a fact worth keeping for future conversations to long-term memory (Google Cloud Memory Bank).",
+          "tags": [
+           "remember"
+          ],
+          "status": true,
+          "approval_actions": [],
+          "display_name": "remember",
+          "display_description": "Save a fact worth keeping for future conversations to long-term memory (Google Cloud Memory Bank).",
+          "readonly": false,
+          "args": {
+           "fact": {
+            "description": "One self-contained sentence: a preference, a decision, a definition, a finding.",
+            "title": "Fact",
+            "type": "string"
+           }
+          }
+         }
+        ],
+        "display_name": "Actions",
+        "advanced": false,
+        "api_editable": false,
+        "dynamic": false,
+        "info": "Modify tool names and descriptions to help agents understand when to use each tool.",
+        "real_time_refresh": true,
+        "title_case": false,
+        "track_in_telemetry": false,
+        "type": "tools",
+        "_input_type": "ToolsInput"
+       }
+      },
+      "description": "Save a fact worth keeping for future conversations to long-term memory (Google Cloud Memory Bank).",
+      "icon": "Google",
+      "base_classes": [
+       "JSON"
+      ],
+      "display_name": "Memory Bank: Remember",
+      "documentation": "",
+      "minimized": false,
+      "custom_fields": {},
+      "output_types": [],
+      "pinned": false,
+      "conditional_paths": [],
+      "frozen": false,
+      "outputs": [
+       {
+        "types": [
+         "Tool"
+        ],
+        "selected": "Tool",
+        "name": "component_as_tool",
+        "hidden": null,
+        "display_name": "Toolset",
+        "method": "to_toolkit",
+        "value": "__UNDEFINED__",
+        "cache": true,
+        "required_inputs": null,
+        "allows_loop": false,
+        "loop_types": null,
+        "group_outputs": false,
+        "options": null,
+        "tool_mode": true
+       }
+      ],
+      "field_order": [
+       "fact",
+       "space"
+      ],
+      "beta": false,
+      "legacy": false,
+      "edited": false,
+      "metadata": {
+       "component_class_name": "MemoryBankRemember",
+       "module": "custom_components.memory_bank_remember",
+       "code_hash": "49f376b202a4",
+       "dependencies": {
+        "total_dependencies": 2,
+        "dependencies": [
+         {
+          "name": "google",
+          "version": "2.25.2"
+         },
+         {
+          "name": "lfx",
+          "version": "1.14.0"
+         }
+        ]
+       }
+      },
+      "tool_mode": true
+     }
+    },
+    "measured": {
+     "width": 320,
+     "height": 300
+    }
+   },
+   {
+    "id": "BigQueryDescribe-Lg4nz",
+    "type": "genericNode",
+    "position": {
+     "x": 400,
+     "y": 800
+    },
+    "data": {
+     "id": "BigQueryDescribe-Lg4nz",
      "type": "BigQueryDescribe",
      "showNode": true,
      "node": {
@@ -451,14 +861,14 @@
     }
    },
    {
-    "id": "BigQueryReadOnlyQuery-3ZWZb",
+    "id": "BigQueryReadOnlyQuery-0qkyO",
     "type": "genericNode",
     "position": {
      "x": 400,
-     "y": 420
+     "y": 1180
     },
     "data": {
-     "id": "BigQueryReadOnlyQuery-3ZWZb",
+     "id": "BigQueryReadOnlyQuery-0qkyO",
      "type": "BigQueryReadOnlyQuery",
      "showNode": true,
      "node": {
@@ -689,14 +1099,14 @@
     }
    },
    {
-    "id": "GitHubListFiles-hjwBD",
+    "id": "GitHubListFiles-LrsHI",
     "type": "genericNode",
     "position": {
      "x": 400,
-     "y": 800
+     "y": 1560
     },
     "data": {
-     "id": "GitHubListFiles-hjwBD",
+     "id": "GitHubListFiles-LrsHI",
      "type": "GitHubListFiles",
      "showNode": true,
      "node": {
@@ -959,14 +1369,14 @@
     }
    },
    {
-    "id": "GitHubReadFile-QZo8G",
+    "id": "GitHubReadFile-mnhWS",
     "type": "genericNode",
     "position": {
      "x": 400,
-     "y": 1180
+     "y": 1940
     },
     "data": {
-     "id": "GitHubReadFile-QZo8G",
+     "id": "GitHubReadFile-mnhWS",
      "type": "GitHubReadFile",
      "showNode": true,
      "node": {
@@ -1229,7 +1639,7 @@
    },
    {
     "data": {
-     "id": "Agent-I1jZe",
+     "id": "Agent-WdvNf",
      "node": {
       "base_classes": [
        "Message"
@@ -1826,7 +2236,7 @@
         "trace_as_metadata": true,
         "track_in_telemetry": false,
         "type": "str",
-        "value": "You are a research assistant with two kinds of sources: BigQuery tables and GitHub repositories.\nPick the source that fits the question; use both when the question needs both.\nFor BigQuery: describe the dataset and tables before writing SQL, use fully qualified names, add a LIMIT. The default dataset is `bigquery-public-data.thelook_ecommerce`.\nFor GitHub: list files, then read only the files that matter.\nName the sources you used at the end of the answer."
+        "value": "You are a research assistant with two kinds of sources: BigQuery tables and GitHub repositories, and a long-term memory shared by the team.\nAt the start of every task call the recall tool with the topic of the question, and follow what it returns (preferences, definitions, earlier decisions).\nWhen the user states a preference, a definition or a decision that should hold in future conversations, or asks you to remember something, call the remember tool with one self-contained sentence. Do not save ordinary answers or numbers.\nPick the source that fits the question; use both when the question needs both.\nFor BigQuery: describe the dataset and tables before writing SQL, use fully qualified names, add a LIMIT. The default dataset is `bigquery-public-data.thelook_ecommerce`.\nFor GitHub: list files, then read only the files that matter.\nName the sources you used at the end of the answer, including memory when it changed the answer."
        },
        "tools": {
         "_input_type": "HandleInput",
@@ -1871,7 +2281,7 @@
      "type": "Agent"
     },
     "dragging": false,
-    "id": "Agent-I1jZe",
+    "id": "Agent-WdvNf",
     "position": {
      "x": 900,
      "y": 150
@@ -1884,7 +2294,7 @@
    },
    {
     "data": {
-     "id": "ChatOutput-mUV9t",
+     "id": "ChatOutput-ngjJQ",
      "node": {
       "base_classes": [
        "Message"
@@ -2156,7 +2566,7 @@
      "type": "ChatOutput"
     },
     "dragging": false,
-    "id": "ChatOutput-mUV9t",
+    "id": "ChatOutput-ngjJQ",
     "position": {
      "x": 1400,
      "y": 300
@@ -2170,15 +2580,15 @@
   ],
   "edges": [
    {
-    "id": "reactflow__edge-ChatInput-7cvEP{\u0153dataType\u0153:\u0153ChatInput\u0153,\u0153id\u0153:\u0153ChatInput-7cvEP\u0153,\u0153name\u0153:\u0153message\u0153,\u0153output_types\u0153:[\u0153Message\u0153]}-Agent-I1jZe{\u0153fieldName\u0153:\u0153input_value\u0153,\u0153id\u0153:\u0153Agent-I1jZe\u0153,\u0153inputTypes\u0153:[\u0153Message\u0153],\u0153type\u0153:\u0153str\u0153}",
-    "source": "ChatInput-7cvEP",
-    "target": "Agent-I1jZe",
-    "sourceHandle": "{\u0153dataType\u0153: \u0153ChatInput\u0153, \u0153id\u0153: \u0153ChatInput-7cvEP\u0153, \u0153name\u0153: \u0153message\u0153, \u0153output_types\u0153: [\u0153Message\u0153]}",
-    "targetHandle": "{\u0153fieldName\u0153: \u0153input_value\u0153, \u0153id\u0153: \u0153Agent-I1jZe\u0153, \u0153inputTypes\u0153: [\u0153Message\u0153], \u0153type\u0153: \u0153str\u0153}",
+    "id": "reactflow__edge-ChatInput-c58lw{\u0153dataType\u0153:\u0153ChatInput\u0153,\u0153id\u0153:\u0153ChatInput-c58lw\u0153,\u0153name\u0153:\u0153message\u0153,\u0153output_types\u0153:[\u0153Message\u0153]}-Agent-WdvNf{\u0153fieldName\u0153:\u0153input_value\u0153,\u0153id\u0153:\u0153Agent-WdvNf\u0153,\u0153inputTypes\u0153:[\u0153Message\u0153],\u0153type\u0153:\u0153str\u0153}",
+    "source": "ChatInput-c58lw",
+    "target": "Agent-WdvNf",
+    "sourceHandle": "{\u0153dataType\u0153: \u0153ChatInput\u0153, \u0153id\u0153: \u0153ChatInput-c58lw\u0153, \u0153name\u0153: \u0153message\u0153, \u0153output_types\u0153: [\u0153Message\u0153]}",
+    "targetHandle": "{\u0153fieldName\u0153: \u0153input_value\u0153, \u0153id\u0153: \u0153Agent-WdvNf\u0153, \u0153inputTypes\u0153: [\u0153Message\u0153], \u0153type\u0153: \u0153str\u0153}",
     "data": {
      "sourceHandle": {
       "dataType": "ChatInput",
-      "id": "ChatInput-7cvEP",
+      "id": "ChatInput-c58lw",
       "name": "message",
       "output_types": [
        "Message"
@@ -2186,7 +2596,7 @@
      },
      "targetHandle": {
       "fieldName": "input_value",
-      "id": "Agent-I1jZe",
+      "id": "Agent-WdvNf",
       "inputTypes": [
        "Message"
       ],
@@ -2198,15 +2608,15 @@
     "selected": false
    },
    {
-    "id": "reactflow__edge-Agent-I1jZe{\u0153dataType\u0153:\u0153Agent\u0153,\u0153id\u0153:\u0153Agent-I1jZe\u0153,\u0153name\u0153:\u0153response\u0153,\u0153output_types\u0153:[\u0153Message\u0153]}-ChatOutput-mUV9t{\u0153fieldName\u0153:\u0153input_value\u0153,\u0153id\u0153:\u0153ChatOutput-mUV9t\u0153,\u0153inputTypes\u0153:[\u0153Data\u0153,\u0153JSON\u0153,\u0153DataFrame\u0153,\u0153Table\u0153,\u0153Message\u0153],\u0153type\u0153:\u0153other\u0153}",
-    "source": "Agent-I1jZe",
-    "target": "ChatOutput-mUV9t",
-    "sourceHandle": "{\u0153dataType\u0153: \u0153Agent\u0153, \u0153id\u0153: \u0153Agent-I1jZe\u0153, \u0153name\u0153: \u0153response\u0153, \u0153output_types\u0153: [\u0153Message\u0153]}",
-    "targetHandle": "{\u0153fieldName\u0153: \u0153input_value\u0153, \u0153id\u0153: \u0153ChatOutput-mUV9t\u0153, \u0153inputTypes\u0153: [\u0153Data\u0153, \u0153JSON\u0153, \u0153DataFrame\u0153, \u0153Table\u0153, \u0153Message\u0153], \u0153type\u0153: \u0153other\u0153}",
+    "id": "reactflow__edge-Agent-WdvNf{\u0153dataType\u0153:\u0153Agent\u0153,\u0153id\u0153:\u0153Agent-WdvNf\u0153,\u0153name\u0153:\u0153response\u0153,\u0153output_types\u0153:[\u0153Message\u0153]}-ChatOutput-ngjJQ{\u0153fieldName\u0153:\u0153input_value\u0153,\u0153id\u0153:\u0153ChatOutput-ngjJQ\u0153,\u0153inputTypes\u0153:[\u0153Data\u0153,\u0153JSON\u0153,\u0153DataFrame\u0153,\u0153Table\u0153,\u0153Message\u0153],\u0153type\u0153:\u0153other\u0153}",
+    "source": "Agent-WdvNf",
+    "target": "ChatOutput-ngjJQ",
+    "sourceHandle": "{\u0153dataType\u0153: \u0153Agent\u0153, \u0153id\u0153: \u0153Agent-WdvNf\u0153, \u0153name\u0153: \u0153response\u0153, \u0153output_types\u0153: [\u0153Message\u0153]}",
+    "targetHandle": "{\u0153fieldName\u0153: \u0153input_value\u0153, \u0153id\u0153: \u0153ChatOutput-ngjJQ\u0153, \u0153inputTypes\u0153: [\u0153Data\u0153, \u0153JSON\u0153, \u0153DataFrame\u0153, \u0153Table\u0153, \u0153Message\u0153], \u0153type\u0153: \u0153other\u0153}",
     "data": {
      "sourceHandle": {
       "dataType": "Agent",
-      "id": "Agent-I1jZe",
+      "id": "Agent-WdvNf",
       "name": "response",
       "output_types": [
        "Message"
@@ -2214,7 +2624,7 @@
      },
      "targetHandle": {
       "fieldName": "input_value",
-      "id": "ChatOutput-mUV9t",
+      "id": "ChatOutput-ngjJQ",
       "inputTypes": [
        "Data",
        "JSON",
@@ -2230,15 +2640,71 @@
     "selected": false
    },
    {
-    "id": "reactflow__edge-BigQueryDescribe-FiP8m{\u0153dataType\u0153:\u0153BigQueryDescribe\u0153,\u0153id\u0153:\u0153BigQueryDescribe-FiP8m\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-I1jZe{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-I1jZe\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
-    "source": "BigQueryDescribe-FiP8m",
-    "target": "Agent-I1jZe",
-    "sourceHandle": "{\u0153dataType\u0153: \u0153BigQueryDescribe\u0153, \u0153id\u0153: \u0153BigQueryDescribe-FiP8m\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
-    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-I1jZe\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
+    "id": "reactflow__edge-MemoryBankRecall-FJ61Y{\u0153dataType\u0153:\u0153MemoryBankRecall\u0153,\u0153id\u0153:\u0153MemoryBankRecall-FJ61Y\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-WdvNf{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-WdvNf\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
+    "source": "MemoryBankRecall-FJ61Y",
+    "target": "Agent-WdvNf",
+    "sourceHandle": "{\u0153dataType\u0153: \u0153MemoryBankRecall\u0153, \u0153id\u0153: \u0153MemoryBankRecall-FJ61Y\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
+    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-WdvNf\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
+    "data": {
+     "sourceHandle": {
+      "dataType": "MemoryBankRecall",
+      "id": "MemoryBankRecall-FJ61Y",
+      "name": "component_as_tool",
+      "output_types": [
+       "Tool"
+      ]
+     },
+     "targetHandle": {
+      "fieldName": "tools",
+      "id": "Agent-WdvNf",
+      "inputTypes": [
+       "Tool"
+      ],
+      "type": "other"
+     }
+    },
+    "animated": false,
+    "className": "",
+    "selected": false
+   },
+   {
+    "id": "reactflow__edge-MemoryBankRemember-SfL4e{\u0153dataType\u0153:\u0153MemoryBankRemember\u0153,\u0153id\u0153:\u0153MemoryBankRemember-SfL4e\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-WdvNf{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-WdvNf\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
+    "source": "MemoryBankRemember-SfL4e",
+    "target": "Agent-WdvNf",
+    "sourceHandle": "{\u0153dataType\u0153: \u0153MemoryBankRemember\u0153, \u0153id\u0153: \u0153MemoryBankRemember-SfL4e\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
+    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-WdvNf\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
+    "data": {
+     "sourceHandle": {
+      "dataType": "MemoryBankRemember",
+      "id": "MemoryBankRemember-SfL4e",
+      "name": "component_as_tool",
+      "output_types": [
+       "Tool"
+      ]
+     },
+     "targetHandle": {
+      "fieldName": "tools",
+      "id": "Agent-WdvNf",
+      "inputTypes": [
+       "Tool"
+      ],
+      "type": "other"
+     }
+    },
+    "animated": false,
+    "className": "",
+    "selected": false
+   },
+   {
+    "id": "reactflow__edge-BigQueryDescribe-Lg4nz{\u0153dataType\u0153:\u0153BigQueryDescribe\u0153,\u0153id\u0153:\u0153BigQueryDescribe-Lg4nz\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-WdvNf{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-WdvNf\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
+    "source": "BigQueryDescribe-Lg4nz",
+    "target": "Agent-WdvNf",
+    "sourceHandle": "{\u0153dataType\u0153: \u0153BigQueryDescribe\u0153, \u0153id\u0153: \u0153BigQueryDescribe-Lg4nz\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
+    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-WdvNf\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
     "data": {
      "sourceHandle": {
       "dataType": "BigQueryDescribe",
-      "id": "BigQueryDescribe-FiP8m",
+      "id": "BigQueryDescribe-Lg4nz",
       "name": "component_as_tool",
       "output_types": [
        "Tool"
@@ -2246,7 +2712,7 @@
      },
      "targetHandle": {
       "fieldName": "tools",
-      "id": "Agent-I1jZe",
+      "id": "Agent-WdvNf",
       "inputTypes": [
        "Tool"
       ],
@@ -2258,15 +2724,15 @@
     "selected": false
    },
    {
-    "id": "reactflow__edge-BigQueryReadOnlyQuery-3ZWZb{\u0153dataType\u0153:\u0153BigQueryReadOnlyQuery\u0153,\u0153id\u0153:\u0153BigQueryReadOnlyQuery-3ZWZb\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-I1jZe{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-I1jZe\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
-    "source": "BigQueryReadOnlyQuery-3ZWZb",
-    "target": "Agent-I1jZe",
-    "sourceHandle": "{\u0153dataType\u0153: \u0153BigQueryReadOnlyQuery\u0153, \u0153id\u0153: \u0153BigQueryReadOnlyQuery-3ZWZb\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
-    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-I1jZe\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
+    "id": "reactflow__edge-BigQueryReadOnlyQuery-0qkyO{\u0153dataType\u0153:\u0153BigQueryReadOnlyQuery\u0153,\u0153id\u0153:\u0153BigQueryReadOnlyQuery-0qkyO\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-WdvNf{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-WdvNf\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
+    "source": "BigQueryReadOnlyQuery-0qkyO",
+    "target": "Agent-WdvNf",
+    "sourceHandle": "{\u0153dataType\u0153: \u0153BigQueryReadOnlyQuery\u0153, \u0153id\u0153: \u0153BigQueryReadOnlyQuery-0qkyO\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
+    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-WdvNf\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
     "data": {
      "sourceHandle": {
       "dataType": "BigQueryReadOnlyQuery",
-      "id": "BigQueryReadOnlyQuery-3ZWZb",
+      "id": "BigQueryReadOnlyQuery-0qkyO",
       "name": "component_as_tool",
       "output_types": [
        "Tool"
@@ -2274,7 +2740,7 @@
      },
      "targetHandle": {
       "fieldName": "tools",
-      "id": "Agent-I1jZe",
+      "id": "Agent-WdvNf",
       "inputTypes": [
        "Tool"
       ],
@@ -2286,15 +2752,15 @@
     "selected": false
    },
    {
-    "id": "reactflow__edge-GitHubListFiles-hjwBD{\u0153dataType\u0153:\u0153GitHubListFiles\u0153,\u0153id\u0153:\u0153GitHubListFiles-hjwBD\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-I1jZe{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-I1jZe\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
-    "source": "GitHubListFiles-hjwBD",
-    "target": "Agent-I1jZe",
-    "sourceHandle": "{\u0153dataType\u0153: \u0153GitHubListFiles\u0153, \u0153id\u0153: \u0153GitHubListFiles-hjwBD\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
-    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-I1jZe\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
+    "id": "reactflow__edge-GitHubListFiles-LrsHI{\u0153dataType\u0153:\u0153GitHubListFiles\u0153,\u0153id\u0153:\u0153GitHubListFiles-LrsHI\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-WdvNf{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-WdvNf\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
+    "source": "GitHubListFiles-LrsHI",
+    "target": "Agent-WdvNf",
+    "sourceHandle": "{\u0153dataType\u0153: \u0153GitHubListFiles\u0153, \u0153id\u0153: \u0153GitHubListFiles-LrsHI\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
+    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-WdvNf\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
     "data": {
      "sourceHandle": {
       "dataType": "GitHubListFiles",
-      "id": "GitHubListFiles-hjwBD",
+      "id": "GitHubListFiles-LrsHI",
       "name": "component_as_tool",
       "output_types": [
        "Tool"
@@ -2302,7 +2768,7 @@
      },
      "targetHandle": {
       "fieldName": "tools",
-      "id": "Agent-I1jZe",
+      "id": "Agent-WdvNf",
       "inputTypes": [
        "Tool"
       ],
@@ -2314,15 +2780,15 @@
     "selected": false
    },
    {
-    "id": "reactflow__edge-GitHubReadFile-QZo8G{\u0153dataType\u0153:\u0153GitHubReadFile\u0153,\u0153id\u0153:\u0153GitHubReadFile-QZo8G\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-I1jZe{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-I1jZe\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
-    "source": "GitHubReadFile-QZo8G",
-    "target": "Agent-I1jZe",
-    "sourceHandle": "{\u0153dataType\u0153: \u0153GitHubReadFile\u0153, \u0153id\u0153: \u0153GitHubReadFile-QZo8G\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
-    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-I1jZe\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
+    "id": "reactflow__edge-GitHubReadFile-mnhWS{\u0153dataType\u0153:\u0153GitHubReadFile\u0153,\u0153id\u0153:\u0153GitHubReadFile-mnhWS\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-WdvNf{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-WdvNf\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
+    "source": "GitHubReadFile-mnhWS",
+    "target": "Agent-WdvNf",
+    "sourceHandle": "{\u0153dataType\u0153: \u0153GitHubReadFile\u0153, \u0153id\u0153: \u0153GitHubReadFile-mnhWS\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
+    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-WdvNf\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
     "data": {
      "sourceHandle": {
       "dataType": "GitHubReadFile",
-      "id": "GitHubReadFile-QZo8G",
+      "id": "GitHubReadFile-mnhWS",
       "name": "component_as_tool",
       "output_types": [
        "Tool"
@@ -2330,7 +2796,7 @@
      },
      "targetHandle": {
       "fieldName": "tools",
-      "id": "Agent-I1jZe",
+      "id": "Agent-WdvNf",
       "inputTypes": [
        "Tool"
       ],

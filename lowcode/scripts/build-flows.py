@@ -120,6 +120,8 @@ BQ = ("google_cloud", "BigQueryReadOnlyQuery")
 BQ_DESCRIBE = ("google_cloud", "BigQueryDescribe")
 GH_LIST = ("github_public", "GitHubListFiles")
 GH_READ = ("github_public", "GitHubReadFile")
+REMEMBER = ("google_cloud", "MemoryBankRemember")
+RECALL = ("google_cloud", "MemoryBankRecall")
 
 FLOWS = [
     agent_flow(
@@ -144,16 +146,22 @@ FLOWS = [
         [GH_LIST, GH_READ],
     ),
     agent_flow(
-        "Research assistant (BigQuery + GitHub)",
+        "Research assistant (BigQuery + GitHub + memory)",
         "research-assistant",
-        "One agent over several data sources: BigQuery tables and GitHub repositories.",
-        "You are a research assistant with two kinds of sources: BigQuery tables and GitHub repositories.\n"
+        "One agent over several data sources, with long-term memory in Google Cloud Memory Bank.",
+        "You are a research assistant with two kinds of sources: BigQuery tables and GitHub repositories, "
+        "and a long-term memory shared by the team.\n"
+        "At the start of every task call the recall tool with the topic of the question, and follow what it returns "
+        "(preferences, definitions, earlier decisions).\n"
+        "When the user states a preference, a definition or a decision that should hold in future conversations, "
+        "or asks you to remember something, call the remember tool with one self-contained sentence. "
+        "Do not save ordinary answers or numbers.\n"
         "Pick the source that fits the question; use both when the question needs both.\n"
         "For BigQuery: describe the dataset and tables before writing SQL, use fully qualified names, add a LIMIT. "
         "The default dataset is `bigquery-public-data.thelook_ecommerce`.\n"
         "For GitHub: list files, then read only the files that matter.\n"
-        "Name the sources you used at the end of the answer.",
-        [BQ_DESCRIBE, BQ, GH_LIST, GH_READ],
+        "Name the sources you used at the end of the answer, including memory when it changed the answer.",
+        [RECALL, REMEMBER, BQ_DESCRIBE, BQ, GH_LIST, GH_READ],
     ),
 ]
 
