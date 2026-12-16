@@ -23,6 +23,10 @@ on an open-source, cloud-agnostic stack: Langflow, Langfuse, Grafana, LiteLLM). 
 secrets in files or git) and the language rule do. See `oss/README.md` and
 `docs/COMPARISON.md`.
 
+Second exception: `lowcode/` is a third proof of concept (Langflow as a low-code editor,
+Google Cloud around it). Langflow and LiteLLM are allowed there; rules 2, 3, 7 and the
+language rule apply in full. See `lowcode/README.md`.
+
 ## Rules
 
 1. **Do not rely on memory about Google products.** Check the current documentation

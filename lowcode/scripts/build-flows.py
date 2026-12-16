@@ -1,0 +1,166 @@
+"""Generates the demo flows in lowcode/flows/ from the node definitions of a running Langflow.
+
+Normally flows are drawn in the UI and exported. This script exists so that the demo
+flows can be rebuilt after a Langflow upgrade or a change of the custom nodes:
+
+    python scripts/build-flows.py        (needs the stack running and lowcode/.env)
+
+Chat Input, Chat Output and Agent are taken from an exported flow (oss/langflow), the
+tool nodes from the server's component catalogue with Tool Mode switched on.
+"""
+
+import copy
+import json
+import pathlib
+import random
+import string
+import urllib.parse
+import urllib.request
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+ENV = dict(line.strip().split("=", 1) for line in (ROOT / ".env").read_text().splitlines() if "=" in line and not line.startswith("#"))
+BASE = "http://localhost:7861"
+MODEL = "gemini-default"
+
+
+def call(method: str, path: str, body=None, token: str | None = None, form: bool = False):
+    data = None
+    headers = {}
+    if body is not None:
+        data = urllib.parse.urlencode(body).encode() if form else json.dumps(body).encode()
+        headers["Content-Type"] = "application/x-www-form-urlencoded" if form else "application/json"
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    with urllib.request.urlopen(urllib.request.Request(BASE + path, data=data, headers=headers, method=method)) as r:  # noqa: S310
+        return json.load(r)
+
+
+TOKEN = call("POST", "/api/v1/login", {"username": ENV["LANGFLOW_SUPERUSER"], "password": ENV["LANGFLOW_SUPERUSER_PASSWORD"]}, form=True)["access_token"]
+CATALOGUE = call("GET", "/api/v1/all", token=TOKEN)
+TEMPLATE_FLOW = json.loads((ROOT.parent / "oss" / "langflow" / "sre-assistant.flow.json").read_text(encoding="utf-8"))
+
+
+def new_id(kind: str) -> str:
+    return f"{kind}-{''.join(random.choices(string.ascii_letters + string.digits, k=5))}"  # noqa: S311
+
+
+def base_node(kind: str) -> dict:
+    """Chat Input / Chat Output / Agent copied from the exported flow, with a fresh id."""
+    node = copy.deepcopy(next(n for n in TEMPLATE_FLOW["data"]["nodes"] if n["data"]["type"] == kind))
+    node["id"] = node["data"]["id"] = new_id(kind)
+    node.pop("selected", None)
+    return node
+
+
+def tool_node(category: str, class_name: str, x: int, y: int) -> dict:
+    """A catalogue node switched to Tool Mode (what the toggle in the UI does)."""
+    key = next(k for k in CATALOGUE[category] if class_name in k)
+    spec = CATALOGUE[category][key]
+    spec = call(
+        "POST",
+        "/api/v1/custom_component/update",
+        {"code": spec["template"]["code"]["value"], "template": spec["template"], "field": "tool_mode", "field_value": True, "tool_mode": True},
+        token=TOKEN,
+    )
+    kind = class_name
+    node_id = new_id(kind)
+    return {
+        "id": node_id,
+        "type": "genericNode",
+        "position": {"x": x, "y": y},
+        "data": {"id": node_id, "type": kind, "showNode": True, "node": spec},
+        "measured": {"width": 320, "height": 300},
+    }
+
+
+def handle(value: dict, compact: bool) -> str:
+    text = json.dumps(value, separators=(",", ":")) if compact else json.dumps(value)
+    return text.replace('"', "œ")  # Langflow's own encoding of handles
+
+
+def edge(source: dict, output: str, output_types: list, target: dict, field: str, input_types: list, field_type: str) -> dict:
+    s = {"dataType": source["data"]["type"], "id": source["id"], "name": output, "output_types": output_types}
+    t = {"fieldName": field, "id": target["id"], "inputTypes": input_types, "type": field_type}
+    return {
+        "id": f"reactflow__edge-{source['id']}{handle(s, True)}-{target['id']}{handle(t, True)}",
+        "source": source["id"],
+        "target": target["id"],
+        "sourceHandle": handle(s, False),
+        "targetHandle": handle(t, False),
+        "data": {"sourceHandle": s, "targetHandle": t},
+        "animated": False,
+        "className": "",
+        "selected": False,
+    }
+
+
+def agent_flow(name: str, endpoint: str, description: str, instruction: str, tools: list[tuple[str, str]]) -> dict:
+    chat_in, chat_out, agent = base_node("ChatInput"), base_node("ChatOutput"), base_node("Agent")
+    chat_in["position"], agent["position"], chat_out["position"] = {"x": 0, "y": 300}, {"x": 900, "y": 150}, {"x": 1400, "y": 300}
+    template = agent["data"]["node"]["template"]
+    template["system_prompt"]["value"] = instruction
+    for option in template["model"]["value"] + (template["model"].get("options") or []):
+        option["name"] = MODEL
+    tool_nodes = [tool_node(category, cls, 400, 40 + 380 * i) for i, (category, cls) in enumerate(tools)]
+    # Handle names and types below are those of the template flow's own edges.
+    edges = [
+        edge(chat_in, "message", ["Message"], agent, "input_value", ["Message"], "str"),
+        edge(agent, "response", ["Message"], chat_out, "input_value", ["Data", "JSON", "DataFrame", "Table", "Message"], "other"),
+    ] + [edge(t, "component_as_tool", ["Tool"], agent, "tools", ["Tool"], "other") for t in tool_nodes]
+    return {
+        "name": name,
+        "description": description,
+        "endpoint_name": endpoint,
+        "data": {"nodes": [chat_in, *tool_nodes, agent, chat_out], "edges": edges, "viewport": {"x": 40, "y": 40, "zoom": 0.6}},
+        "is_component": False,
+    }
+
+
+BQ = ("google_cloud", "BigQueryReadOnlyQuery")
+BQ_DESCRIBE = ("google_cloud", "BigQueryDescribe")
+GH_LIST = ("github_public", "GitHubListFiles")
+GH_READ = ("github_public", "GitHubReadFile")
+
+FLOWS = [
+    agent_flow(
+        "Data analyst (BigQuery)",
+        "data-analyst",
+        "Answers business questions with SQL over BigQuery.",
+        "You are a data analyst. Answer questions with SQL over BigQuery.\n"
+        "Unless the user names another dataset, use the public dataset "
+        "`bigquery-public-data.thelook_ecommerce` (an online shop: orders, order_items, products, users).\n"
+        "Before writing SQL, call the describe tool to list the tables and to get the columns of the tables you need.\n"
+        "Always use fully qualified table names in backticks and add a LIMIT.\n"
+        "Answer with a short conclusion, then a small table with the numbers, then the SQL you ran.",
+        [BQ_DESCRIBE, BQ],
+    ),
+    agent_flow(
+        "Repository guide (GitHub)",
+        "repo-guide",
+        "Explains what is inside a GitHub repository by reading its files.",
+        "You explain GitHub repositories to people who do not read code.\n"
+        "List the files first, then read the README and the few files that matter for the question.\n"
+        "Read at most six files. Quote file paths you relied on. Say so when the repository does not answer the question.",
+        [GH_LIST, GH_READ],
+    ),
+    agent_flow(
+        "Research assistant (BigQuery + GitHub)",
+        "research-assistant",
+        "One agent over several data sources: BigQuery tables and GitHub repositories.",
+        "You are a research assistant with two kinds of sources: BigQuery tables and GitHub repositories.\n"
+        "Pick the source that fits the question; use both when the question needs both.\n"
+        "For BigQuery: describe the dataset and tables before writing SQL, use fully qualified names, add a LIMIT. "
+        "The default dataset is `bigquery-public-data.thelook_ecommerce`.\n"
+        "For GitHub: list files, then read only the files that matter.\n"
+        "Name the sources you used at the end of the answer.",
+        [BQ_DESCRIBE, BQ, GH_LIST, GH_READ],
+    ),
+]
+
+if __name__ == "__main__":
+    out = ROOT / "flows"
+    out.mkdir(exist_ok=True)
+    for flow in FLOWS:
+        path = out / f"{flow['endpoint_name']}.flow.json"
+        path.write_text(json.dumps(flow, indent=1), encoding="utf-8")
+        print("wrote", path.relative_to(ROOT))

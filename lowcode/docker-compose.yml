@@ -1,0 +1,102 @@
+# Low-code agent workbench: Langflow as the visual editor and runtime, Google Cloud for
+# everything around it (model, data, traces). Local stage: the same containers that
+# later run on Cloud Run, with gcloud Application Default Credentials mounted read-only
+# instead of a service identity. No service account keys anywhere.
+#
+#   bash scripts/init-env.sh && docker compose up -d && bash scripts/setup.sh
+#
+# Langflow: http://localhost:7861  (the oss/ stack uses 7860, both can run together)
+name: lowcode
+
+services:
+  # Langflow's own database: flows, users, global variables (encrypted), chat history
+  # and native traces. On Google Cloud this becomes Cloud SQL for PostgreSQL.
+  db:
+    restart: unless-stopped
+    image: postgres:17
+    environment:
+      POSTGRES_USER: langflow
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: langflow
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U langflow -d langflow"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Model gateway: exposes Gemini on Vertex AI as an OpenAI-compatible endpoint and
+  # refreshes the Google access token itself. Langflow's Vertex AI node is not in the
+  # default image and its docs only describe key files; the gateway works with ADC.
+  # On Cloud Run this is a sidecar container of the Langflow service.
+  litellm:
+    restart: unless-stopped
+    # LiteLLM 1.113.4
+    image: docker.litellm.ai/berriai/litellm@sha256:81d3e9bd0f7f2009b8da0fcf2c047f8b83b1dabbd040e62db613cb43ea597bed
+    command: --config /app/config.yaml
+    environment:
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
+      GOOGLE_CLOUD_PROJECT: ${GOOGLE_CLOUD_PROJECT}
+      GOOGLE_APPLICATION_CREDENTIALS: /adc/application_default_credentials.json
+    volumes:
+      - ./litellm/config.yaml:/app/config.yaml:ro
+      - ${ADC_FILE}:/adc/application_default_credentials.json:ro
+
+  # Google-built OpenTelemetry Collector: receives plain OTLP from Langflow and
+  # forwards it, authenticated with ADC, to the Google Cloud Telemetry API
+  # (Cloud Trace). On Cloud Run this is a sidecar too.
+  otel:
+    restart: unless-stopped
+    image: us-docker.pkg.dev/cloud-ops-agents-artifacts/google-cloud-opentelemetry-collector/otelcol-google:0.166.0
+    command: ["--config=/etc/otelcol-google/config.yaml"]
+    environment:
+      GOOGLE_CLOUD_PROJECT: ${GOOGLE_CLOUD_PROJECT}
+      GOOGLE_APPLICATION_CREDENTIALS: /adc/application_default_credentials.json
+    volumes:
+      - ./otel/config.yaml:/etc/otelcol-google/config.yaml:ro
+      - ${ADC_FILE}:/adc/application_default_credentials.json:ro
+
+  langflow:
+    restart: unless-stopped
+    image: langflowai/langflow:1.14.0
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      LANGFLOW_DATABASE_URL: postgresql://langflow:${DB_PASSWORD}@db:5432/langflow
+      LANGFLOW_CONFIG_DIR: /app/langflow
+      LANGFLOW_AUTO_LOGIN: "false"
+      LANGFLOW_SUPERUSER: ${LANGFLOW_SUPERUSER}
+      LANGFLOW_SUPERUSER_PASSWORD: ${LANGFLOW_SUPERUSER_PASSWORD}
+      LANGFLOW_SECRET_KEY: ${LANGFLOW_SECRET_KEY}
+      LANGFLOW_API_KEY_SOURCE: env
+      LANGFLOW_API_KEY: ${LANGFLOW_API_KEY}
+      DO_NOT_TRACK: "true"
+      # JSON lines on stdout: Cloud Run ships them to Cloud Logging as they are.
+      LANGFLOW_LOG_ENV: container_json
+      LANGFLOW_LOG_LEVEL: INFO
+      # Our own nodes (BigQuery and GitHub without key files), see components/.
+      LANGFLOW_COMPONENTS_PATH: /app/custom_components
+      # Google identity for those nodes: ADC, mounted read-only.
+      GOOGLE_CLOUD_PROJECT: ${GOOGLE_CLOUD_PROJECT}
+      GOOGLE_APPLICATION_CREDENTIALS: /adc/application_default_credentials.json
+      # Service telemetry (flow runs, HTTP, SQL) -> collector -> Cloud Trace.
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel:4318
+      OTEL_SERVICE_NAME: langflow
+      # The model gateway, visible in Langflow as the "OpenAI Compatible" provider.
+      OPENAI_COMPATIBLE_BASE_URL: http://litellm:4000/v1
+      OPENAI_COMPATIBLE_API_KEY: ${LITELLM_MASTER_KEY}
+      LANGFLOW_VARIABLES_TO_GET_FROM_ENVIRONMENT: OPENAI_COMPATIBLE_BASE_URL,OPENAI_COMPATIBLE_API_KEY
+      LANGFLOW_SSRF_ALLOWED_HOSTS: litellm
+      LANGFLOW_PROVIDER_CREDENTIAL_ALLOWED_HOSTS: http://litellm
+    volumes:
+      - langflow-data:/app/langflow
+      - ./components:/app/custom_components:ro
+      - ${ADC_FILE}:/adc/application_default_credentials.json:ro
+    ports:
+      - 127.0.0.1:7861:7860
+
+volumes:
+  db-data:
+  langflow-data:

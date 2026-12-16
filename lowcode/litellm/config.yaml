@@ -1,0 +1,17 @@
+# One alias in front of Gemini on Vertex AI. Flows only know "gemini-default"; changing
+# the model is an edit of this file, not of every flow.
+model_list:
+  - model_name: gemini-default
+    litellm_params:
+      model: vertex_ai/gemini-3.5-flash-lite
+      vertex_project: os.environ/GOOGLE_CLOUD_PROJECT
+      # The 3.x models are served from the global endpoint, not from us-central1.
+      vertex_location: global
+
+litellm_settings:
+  drop_params: true
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+  # Agents call the model in streaming mode; without this the stream has no token counts.
+  always_include_stream_usage: true

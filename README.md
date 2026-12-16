@@ -129,3 +129,4 @@ the two.
 - [x] Stage 7. Audit and observability tour — `docs/TOUR.md`, `scripts/40-enable-audit-logs.sh`, `41-generate-activity.sh`, `42-create-alert.sh`
 - [x] Stage 8. Wrap-up — summary and cost in `docs/FINDINGS.md`; `scripts/99-teardown.sh` written, NOT run
 - [x] Open-source variant — `oss/`, comparison in `docs/COMPARISON.md`
+- [ ] Low-code variant (Langflow on Google Cloud) — `lowcode/`, stage 1 of 4 done

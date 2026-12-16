@@ -1,0 +1,56 @@
+# Receives unauthenticated OTLP from Langflow inside the private network and exports it
+# to the Google Cloud Telemetry API with Application Default Credentials.
+extensions:
+  google_client_auth:
+    project: ${env:GOOGLE_CLOUD_PROJECT}
+    quota_project: ${env:GOOGLE_CLOUD_PROJECT}
+  health_check:
+    endpoint: 0.0.0.0:13133
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  # The Telemetry API routes data by this resource attribute.
+  resource:
+    attributes:
+      - key: gcp.project_id
+        value: ${env:GOOGLE_CLOUD_PROJECT}
+        action: upsert
+      # Metrics are stored as a Prometheus target, which must have a location.
+      - key: location
+        value: us-central1
+        action: upsert
+      - key: cloud.region
+        value: us-central1
+        action: upsert
+  batch:
+    timeout: 5s
+
+exporters:
+  otlp_grpc:
+    endpoint: telemetry.googleapis.com:443
+    auth:
+      authenticator: google_client_auth
+
+service:
+  extensions: [google_client_auth, health_check]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [resource, batch]
+      exporters: [otlp_grpc]
+    # Langflow also sends metrics (HTTP, process, flow gauges) and its logs over OTLP.
+    metrics:
+      receivers: [otlp]
+      processors: [resource, batch]
+      exporters: [otlp_grpc]
+    logs:
+      receivers: [otlp]
+      processors: [resource, batch]
+      exporters: [otlp_grpc]
