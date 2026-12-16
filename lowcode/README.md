@@ -13,7 +13,7 @@ account keys anywhere.
 | Stage | Content | State |
 |---|---|---|
 | 1 | Local stack; Gemini via ADC; BigQuery and GitHub nodes; three demo flows; telemetry to Cloud Trace / Monitoring | done |
-| 2 | Slack, Jira, Google Docs | connected: both OAuth connections are healthy and all six tools of the Workspace assistant run without errors in the cloud Playground. Not yet verified against known content: every test returned an empty result (no document shared, test queries guessed) |
+| 2 | Slack, Jira, Google Docs | done: in the cloud Playground the Workspace assistant listed and read Jira issues, found a Slack message and read its thread, and listed, read and summarised a shared Google Doc; all six tools without errors |
 | 3 | Long-term agent memory in Memory Bank: `Remember` and `Recall` nodes | done |
 | 4 | Cloud Run + Cloud SQL + Secret Manager + Identity-Aware Proxy | done: flows verified in the cloud; Google sign-in through IAP opens Langflow with an automatically created user |
 
