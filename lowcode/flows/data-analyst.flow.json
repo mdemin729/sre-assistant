@@ -6,7 +6,7 @@
   "nodes": [
    {
     "data": {
-     "id": "ChatInput-1qgMF",
+     "id": "ChatInput-Nzkpa",
      "node": {
       "base_classes": [
        "Message"
@@ -175,7 +175,7 @@
         "trace_as_input": true,
         "trace_as_metadata": true,
         "type": "str",
-        "value": "Hello, how are you?"
+        "value": ""
        },
        "sender": {
         "_input_type": "DropdownInput",
@@ -272,7 +272,7 @@
      "type": "ChatInput"
     },
     "dragging": false,
-    "id": "ChatInput-1qgMF",
+    "id": "ChatInput-Nzkpa",
     "position": {
      "x": 0,
      "y": 300
@@ -284,14 +284,14 @@
     }
    },
    {
-    "id": "BigQueryDescribe-gYPdu",
+    "id": "BigQueryDescribe-yFL8J",
     "type": "genericNode",
     "position": {
      "x": 400,
      "y": 40
     },
     "data": {
-     "id": "BigQueryDescribe-gYPdu",
+     "id": "BigQueryDescribe-yFL8J",
      "type": "BigQueryDescribe",
      "showNode": true,
      "node": {
@@ -451,14 +451,14 @@
     }
    },
    {
-    "id": "BigQueryReadOnlyQuery-05GE7",
+    "id": "BigQueryReadOnlyQuery-ecTkJ",
     "type": "genericNode",
     "position": {
      "x": 400,
      "y": 420
     },
     "data": {
-     "id": "BigQueryReadOnlyQuery-05GE7",
+     "id": "BigQueryReadOnlyQuery-ecTkJ",
      "type": "BigQueryReadOnlyQuery",
      "showNode": true,
      "node": {
@@ -690,7 +690,7 @@
    },
    {
     "data": {
-     "id": "Agent-Dxbxw",
+     "id": "Agent-Aa1l7",
      "node": {
       "base_classes": [
        "Message"
@@ -1332,7 +1332,7 @@
      "type": "Agent"
     },
     "dragging": false,
-    "id": "Agent-Dxbxw",
+    "id": "Agent-Aa1l7",
     "position": {
      "x": 900,
      "y": 150
@@ -1345,7 +1345,7 @@
    },
    {
     "data": {
-     "id": "ChatOutput-wDKG0",
+     "id": "ChatOutput-3wiQf",
      "node": {
       "base_classes": [
        "Message"
@@ -1617,7 +1617,7 @@
      "type": "ChatOutput"
     },
     "dragging": false,
-    "id": "ChatOutput-wDKG0",
+    "id": "ChatOutput-3wiQf",
     "position": {
      "x": 1400,
      "y": 300
@@ -1631,15 +1631,15 @@
   ],
   "edges": [
    {
-    "id": "reactflow__edge-ChatInput-1qgMF{\u0153dataType\u0153:\u0153ChatInput\u0153,\u0153id\u0153:\u0153ChatInput-1qgMF\u0153,\u0153name\u0153:\u0153message\u0153,\u0153output_types\u0153:[\u0153Message\u0153]}-Agent-Dxbxw{\u0153fieldName\u0153:\u0153input_value\u0153,\u0153id\u0153:\u0153Agent-Dxbxw\u0153,\u0153inputTypes\u0153:[\u0153Message\u0153],\u0153type\u0153:\u0153str\u0153}",
-    "source": "ChatInput-1qgMF",
-    "target": "Agent-Dxbxw",
-    "sourceHandle": "{\u0153dataType\u0153: \u0153ChatInput\u0153, \u0153id\u0153: \u0153ChatInput-1qgMF\u0153, \u0153name\u0153: \u0153message\u0153, \u0153output_types\u0153: [\u0153Message\u0153]}",
-    "targetHandle": "{\u0153fieldName\u0153: \u0153input_value\u0153, \u0153id\u0153: \u0153Agent-Dxbxw\u0153, \u0153inputTypes\u0153: [\u0153Message\u0153], \u0153type\u0153: \u0153str\u0153}",
+    "id": "reactflow__edge-ChatInput-Nzkpa{\u0153dataType\u0153:\u0153ChatInput\u0153,\u0153id\u0153:\u0153ChatInput-Nzkpa\u0153,\u0153name\u0153:\u0153message\u0153,\u0153output_types\u0153:[\u0153Message\u0153]}-Agent-Aa1l7{\u0153fieldName\u0153:\u0153input_value\u0153,\u0153id\u0153:\u0153Agent-Aa1l7\u0153,\u0153inputTypes\u0153:[\u0153Message\u0153],\u0153type\u0153:\u0153str\u0153}",
+    "source": "ChatInput-Nzkpa",
+    "target": "Agent-Aa1l7",
+    "sourceHandle": "{\u0153dataType\u0153: \u0153ChatInput\u0153, \u0153id\u0153: \u0153ChatInput-Nzkpa\u0153, \u0153name\u0153: \u0153message\u0153, \u0153output_types\u0153: [\u0153Message\u0153]}",
+    "targetHandle": "{\u0153fieldName\u0153: \u0153input_value\u0153, \u0153id\u0153: \u0153Agent-Aa1l7\u0153, \u0153inputTypes\u0153: [\u0153Message\u0153], \u0153type\u0153: \u0153str\u0153}",
     "data": {
      "sourceHandle": {
       "dataType": "ChatInput",
-      "id": "ChatInput-1qgMF",
+      "id": "ChatInput-Nzkpa",
       "name": "message",
       "output_types": [
        "Message"
@@ -1647,7 +1647,7 @@
      },
      "targetHandle": {
       "fieldName": "input_value",
-      "id": "Agent-Dxbxw",
+      "id": "Agent-Aa1l7",
       "inputTypes": [
        "Message"
       ],
@@ -1659,15 +1659,15 @@
     "selected": false
    },
    {
-    "id": "reactflow__edge-Agent-Dxbxw{\u0153dataType\u0153:\u0153Agent\u0153,\u0153id\u0153:\u0153Agent-Dxbxw\u0153,\u0153name\u0153:\u0153response\u0153,\u0153output_types\u0153:[\u0153Message\u0153]}-ChatOutput-wDKG0{\u0153fieldName\u0153:\u0153input_value\u0153,\u0153id\u0153:\u0153ChatOutput-wDKG0\u0153,\u0153inputTypes\u0153:[\u0153Data\u0153,\u0153JSON\u0153,\u0153DataFrame\u0153,\u0153Table\u0153,\u0153Message\u0153],\u0153type\u0153:\u0153other\u0153}",
-    "source": "Agent-Dxbxw",
-    "target": "ChatOutput-wDKG0",
-    "sourceHandle": "{\u0153dataType\u0153: \u0153Agent\u0153, \u0153id\u0153: \u0153Agent-Dxbxw\u0153, \u0153name\u0153: \u0153response\u0153, \u0153output_types\u0153: [\u0153Message\u0153]}",
-    "targetHandle": "{\u0153fieldName\u0153: \u0153input_value\u0153, \u0153id\u0153: \u0153ChatOutput-wDKG0\u0153, \u0153inputTypes\u0153: [\u0153Data\u0153, \u0153JSON\u0153, \u0153DataFrame\u0153, \u0153Table\u0153, \u0153Message\u0153], \u0153type\u0153: \u0153other\u0153}",
+    "id": "reactflow__edge-Agent-Aa1l7{\u0153dataType\u0153:\u0153Agent\u0153,\u0153id\u0153:\u0153Agent-Aa1l7\u0153,\u0153name\u0153:\u0153response\u0153,\u0153output_types\u0153:[\u0153Message\u0153]}-ChatOutput-3wiQf{\u0153fieldName\u0153:\u0153input_value\u0153,\u0153id\u0153:\u0153ChatOutput-3wiQf\u0153,\u0153inputTypes\u0153:[\u0153Data\u0153,\u0153JSON\u0153,\u0153DataFrame\u0153,\u0153Table\u0153,\u0153Message\u0153],\u0153type\u0153:\u0153other\u0153}",
+    "source": "Agent-Aa1l7",
+    "target": "ChatOutput-3wiQf",
+    "sourceHandle": "{\u0153dataType\u0153: \u0153Agent\u0153, \u0153id\u0153: \u0153Agent-Aa1l7\u0153, \u0153name\u0153: \u0153response\u0153, \u0153output_types\u0153: [\u0153Message\u0153]}",
+    "targetHandle": "{\u0153fieldName\u0153: \u0153input_value\u0153, \u0153id\u0153: \u0153ChatOutput-3wiQf\u0153, \u0153inputTypes\u0153: [\u0153Data\u0153, \u0153JSON\u0153, \u0153DataFrame\u0153, \u0153Table\u0153, \u0153Message\u0153], \u0153type\u0153: \u0153other\u0153}",
     "data": {
      "sourceHandle": {
       "dataType": "Agent",
-      "id": "Agent-Dxbxw",
+      "id": "Agent-Aa1l7",
       "name": "response",
       "output_types": [
        "Message"
@@ -1675,7 +1675,7 @@
      },
      "targetHandle": {
       "fieldName": "input_value",
-      "id": "ChatOutput-wDKG0",
+      "id": "ChatOutput-3wiQf",
       "inputTypes": [
        "Data",
        "JSON",
@@ -1691,15 +1691,15 @@
     "selected": false
    },
    {
-    "id": "reactflow__edge-BigQueryDescribe-gYPdu{\u0153dataType\u0153:\u0153BigQueryDescribe\u0153,\u0153id\u0153:\u0153BigQueryDescribe-gYPdu\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-Dxbxw{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-Dxbxw\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
-    "source": "BigQueryDescribe-gYPdu",
-    "target": "Agent-Dxbxw",
-    "sourceHandle": "{\u0153dataType\u0153: \u0153BigQueryDescribe\u0153, \u0153id\u0153: \u0153BigQueryDescribe-gYPdu\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
-    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-Dxbxw\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
+    "id": "reactflow__edge-BigQueryDescribe-yFL8J{\u0153dataType\u0153:\u0153BigQueryDescribe\u0153,\u0153id\u0153:\u0153BigQueryDescribe-yFL8J\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-Aa1l7{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-Aa1l7\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
+    "source": "BigQueryDescribe-yFL8J",
+    "target": "Agent-Aa1l7",
+    "sourceHandle": "{\u0153dataType\u0153: \u0153BigQueryDescribe\u0153, \u0153id\u0153: \u0153BigQueryDescribe-yFL8J\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
+    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-Aa1l7\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
     "data": {
      "sourceHandle": {
       "dataType": "BigQueryDescribe",
-      "id": "BigQueryDescribe-gYPdu",
+      "id": "BigQueryDescribe-yFL8J",
       "name": "component_as_tool",
       "output_types": [
        "Tool"
@@ -1707,7 +1707,7 @@
      },
      "targetHandle": {
       "fieldName": "tools",
-      "id": "Agent-Dxbxw",
+      "id": "Agent-Aa1l7",
       "inputTypes": [
        "Tool"
       ],
@@ -1719,15 +1719,15 @@
     "selected": false
    },
    {
-    "id": "reactflow__edge-BigQueryReadOnlyQuery-05GE7{\u0153dataType\u0153:\u0153BigQueryReadOnlyQuery\u0153,\u0153id\u0153:\u0153BigQueryReadOnlyQuery-05GE7\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-Dxbxw{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-Dxbxw\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
-    "source": "BigQueryReadOnlyQuery-05GE7",
-    "target": "Agent-Dxbxw",
-    "sourceHandle": "{\u0153dataType\u0153: \u0153BigQueryReadOnlyQuery\u0153, \u0153id\u0153: \u0153BigQueryReadOnlyQuery-05GE7\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
-    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-Dxbxw\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
+    "id": "reactflow__edge-BigQueryReadOnlyQuery-ecTkJ{\u0153dataType\u0153:\u0153BigQueryReadOnlyQuery\u0153,\u0153id\u0153:\u0153BigQueryReadOnlyQuery-ecTkJ\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-Aa1l7{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-Aa1l7\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
+    "source": "BigQueryReadOnlyQuery-ecTkJ",
+    "target": "Agent-Aa1l7",
+    "sourceHandle": "{\u0153dataType\u0153: \u0153BigQueryReadOnlyQuery\u0153, \u0153id\u0153: \u0153BigQueryReadOnlyQuery-ecTkJ\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
+    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-Aa1l7\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
     "data": {
      "sourceHandle": {
       "dataType": "BigQueryReadOnlyQuery",
-      "id": "BigQueryReadOnlyQuery-05GE7",
+      "id": "BigQueryReadOnlyQuery-ecTkJ",
       "name": "component_as_tool",
       "output_types": [
        "Tool"
@@ -1735,7 +1735,7 @@
      },
      "targetHandle": {
       "fieldName": "tools",
-      "id": "Agent-Dxbxw",
+      "id": "Agent-Aa1l7",
       "inputTypes": [
        "Tool"
       ],

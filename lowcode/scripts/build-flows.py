@@ -52,23 +52,40 @@ def base_node(kind: str) -> dict:
     return node
 
 
-def tool_node(category: str, class_name: str, x: int, y: int) -> dict:
-    """A catalogue node switched to Tool Mode (what the toggle in the UI does)."""
-    key = next(k for k in CATALOGUE[category] if class_name in k)
-    spec = CATALOGUE[category][key]
-    spec = call(
+def tool_node(category: str, class_name: str, x: int, y: int, connection: str | None = None) -> dict:
+    """A catalogue node switched to Tool Mode (what the toggle in the UI does).
+
+    `connection` is a Langflow connection reference, "<provider>/<handle>", for the
+    built-in Slack and Jira nodes. `frontend_node` must be sent along: several built-in
+    nodes share one source file, and Langflow picks the class from the node's metadata.
+    """
+    key = next(k for k in CATALOGUE[category] if f":{class_name}@" in k)
+    spec = copy.deepcopy(CATALOGUE[category][key])
+    if connection:
+        spec["template"]["connection"]["value"] = connection
+    updated = call(
         "POST",
         "/api/v1/custom_component/update",
-        {"code": spec["template"]["code"]["value"], "template": spec["template"], "field": "tool_mode", "field_value": True, "tool_mode": True},
+        {
+            "code": spec["template"]["code"]["value"],
+            "frontend_node": spec,
+            "template": spec["template"],
+            "field": "tool_mode",
+            "field_value": True,
+            "tool_mode": True,
+        },
         token=TOKEN,
     )
-    kind = class_name
-    node_id = new_id(kind)
+    if connection:
+        updated["template"]["connection"]["value"] = connection
+    if not (updated.get("metadata") or {}).get("component_class_name"):
+        updated["metadata"] = spec.get("metadata")
+    node_id = new_id(class_name)
     return {
         "id": node_id,
         "type": "genericNode",
         "position": {"x": x, "y": y},
-        "data": {"id": node_id, "type": kind, "showNode": True, "node": spec},
+        "data": {"id": node_id, "type": class_name, "showNode": True, "node": updated},
         "measured": {"width": 320, "height": 300},
     }
 
@@ -94,14 +111,16 @@ def edge(source: dict, output: str, output_types: list, target: dict, field: str
     }
 
 
-def agent_flow(name: str, endpoint: str, description: str, instruction: str, tools: list[tuple[str, str]]) -> dict:
+def agent_flow(name: str, endpoint: str, description: str, instruction: str, tools: list[tuple]) -> dict:
     chat_in, chat_out, agent = base_node("ChatInput"), base_node("ChatOutput"), base_node("Agent")
     chat_in["position"], agent["position"], chat_out["position"] = {"x": 0, "y": 300}, {"x": 900, "y": 150}, {"x": 1400, "y": 300}
     template = agent["data"]["node"]["template"]
     template["system_prompt"]["value"] = instruction
     for option in template["model"]["value"] + (template["model"].get("options") or []):
         option["name"] = MODEL
-    tool_nodes = [tool_node(category, cls, 400, 40 + 380 * i) for i, (category, cls) in enumerate(tools)]
+    # The exported template carries a sample chat message; start with an empty box.
+    chat_in["data"]["node"]["template"]["input_value"]["value"] = ""
+    tool_nodes = [tool_node(*tool[:2], 400, 40 + 380 * i, *tool[2:]) for i, tool in enumerate(tools)]
     # Handle names and types below are those of the template flow's own edges.
     edges = [
         edge(chat_in, "message", ["Message"], agent, "input_value", ["Message"], "str"),
@@ -175,6 +194,32 @@ FLOWS = [
         "Answer only from what the documents say and name the documents you used. "
         "If no shared document covers the question, say so and say that a document has to be shared with the workbench.",
         [DOCS_LIST, DOCS_READ],
+    ),
+    agent_flow(
+        "Workspace assistant (Slack + Jira + Google Docs)",
+        "workspace-assistant",
+        "One read-only agent over Slack messages, Jira issues and shared Google Docs. Cloud Run only; "
+        "needs Langflow connections named slack/work and jira/work.",
+        "You are a workspace assistant for a team. You can look into three places: Slack (search messages, "
+        "read a thread), Jira (search the issues of a project, read one issue) and the team's Google Docs "
+        "(list shared documents, read one).\n"
+        "Pick the source that fits the question and use several when the question spans them.\n"
+        "Slack: search first; to read a whole conversation call the read-thread tool with the channel id and the "
+        "message timestamp from a search result.\n"
+        "Jira: search needs a project key in upper case (ask for it if you do not know it); read an issue by its "
+        "key, for example DEMO-1.\n"
+        "Google Docs: list documents first, then read the ones that matter.\n"
+        "You only read: never create, change or send anything.\n"
+        "Answer briefly, and name the sources you used (channel, issue key, document title). "
+        "If a tool returns an error, say so plainly instead of guessing.",
+        [
+            ("slack", "SlackSearchComponent", "slack/work"),
+            ("slack", "SlackReadThreadComponent", "slack/work"),
+            ("jira", "JiraSearchIssuesComponent", "jira/work"),
+            ("jira", "JiraReadIssueComponent", "jira/work"),
+            DOCS_LIST,
+            DOCS_READ,
+        ],
     ),
 ]
 

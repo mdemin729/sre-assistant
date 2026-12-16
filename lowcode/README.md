@@ -13,7 +13,7 @@ account keys anywhere.
 | Stage | Content | State |
 |---|---|---|
 | 1 | Local stack; Gemini via ADC; BigQuery and GitHub nodes; three demo flows; telemetry to Cloud Trace / Monitoring | done |
-| 2 | Slack, Jira, Google Docs | deployed, not yet exercised: Google Docs nodes and the OAuth registration path are in place; the owner still has to enter the app secrets, connect the accounts and share a document (`docs/ACCOUNTS.md`) |
+| 2 | Slack, Jira, Google Docs | connected: both OAuth connections are healthy and all six tools of the Workspace assistant run without errors in the cloud Playground. Not yet verified against known content: every test returned an empty result (no document shared, test queries guessed) |
 | 3 | Long-term agent memory in Memory Bank: `Remember` and `Recall` nodes | done |
 | 4 | Cloud Run + Cloud SQL + Secret Manager + Identity-Aware Proxy | done: flows verified in the cloud; Google sign-in through IAP opens Langflow with an automatically created user |
 
@@ -127,6 +127,7 @@ Known limits of this stage:
 | Data analyst (BigQuery) | describe, run query | "What are the top 5 product categories by revenue?" |
 | Repository guide (GitHub) | list files, read file | "What does the repository mdemin729/sre-assistant do?" |
 | Document assistant (Google Docs) | list shared documents, read document (Cloud Run only) | "What does the onboarding document say about access requests?" |
+| Workspace assistant (Slack + Jira + Google Docs) | Slack search and read thread, Jira search and read issue, Docs list and read (Cloud Run only; needs connections `slack/work` and `jira/work`) | "What did we decide about the release in Slack, and is there a Jira issue for it in project DEMO?" |
 | Research assistant | all four + memory | "How many users are in the shop dataset, and which langflow image tag is used in oss/docker-compose.yml of mdemin729/sre-assistant?" |
 
 The default dataset is the public `bigquery-public-data.thelook_ecommerce` (an online
@@ -177,6 +178,18 @@ scripts/build-flows.py      regenerates flows/ from the running server's node ca
 ```
 
 ## Findings so far
+
+- The Slack and Jira nodes keep several node classes in one source file, like our first
+  attempt did. Switching such a node to Tool Mode through the API works only when the
+  request carries the node itself (`frontend_node`): Langflow then takes the class name
+  from the node's metadata.
+- Renaming an agent tool or switching one off by editing the node's tool list through
+  the API makes every tool call fail with "Tool settings changed or are unavailable".
+  The names stay as Langflow generates them (`build_matches`, `search_issues`, ...).
+- A flow cannot be run over the REST API with the browser session of an IAP user: the
+  run endpoint wants a Langflow API key. Flows of such a user are run from the Playground.
+- A connection is referenced from a node as `<provider>/<handle>`, for example
+  `slack/work`, and belongs to the person who made it.
 
 - Langflow evaluates a custom node's source as one standalone module and takes the
   first component class in it. Two nodes in one file silently become the same node (and
