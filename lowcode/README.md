@@ -13,7 +13,7 @@ account keys anywhere.
 | Stage | Content | State |
 |---|---|---|
 | 1 | Local stack; Gemini via ADC; BigQuery and GitHub nodes; three demo flows; telemetry to Cloud Trace / Monitoring | done |
-| 2 | Slack, Jira, Google Docs (accounts and OAuth apps are created by the owner: `docs/ACCOUNTS.md`) | waiting for accounts |
+| 2 | Slack, Jira, Google Docs | deployed, not yet exercised: Google Docs nodes and the OAuth registration path are in place; the owner still has to enter the app secrets, connect the accounts and share a document (`docs/ACCOUNTS.md`) |
 | 3 | Long-term agent memory in Memory Bank: `Remember` and `Recall` nodes | done |
 | 4 | Cloud Run + Cloud SQL + Secret Manager + Identity-Aware Proxy | done: flows verified in the cloud; Google sign-in through IAP opens Langflow with an automatically created user |
 
@@ -41,9 +41,9 @@ Langflow; it keeps them in its own database and shows them in its own UI ("Trace
 | BigQuery | own: `BigQuery: Run Query (ADC)`, `BigQuery: Describe (ADC)` | ADC. The built-in BigQuery node requires an uploaded service account key, so it is not used |
 | GitHub repository contents | own: `GitHub: List Files`, `GitHub: Read File` | none for public repositories; optional token as an encrypted global variable. The built-in GitHub bundle covers issues and pull requests through a GitHub App, not file contents |
 | Long-term memory | own: `Memory Bank: Remember`, `Memory Bank: Recall` | ADC |
-| Google Docs | own node planned (stage 2) | service account the documents are shared with. The built-in Drive nodes use the `drive.file` scope, which does not reach existing documents |
-| Slack | built-in Slack nodes | OAuth "Connection" (stage 2); works on the Slack Free plan |
-| Jira | built-in Jira nodes | OAuth "Connection" (stage 2); works on the Jira Cloud Free plan |
+| Google Docs | own: `Google Docs: List Shared Documents`, `Google Docs: Read Document` | the service account of the workbench, with which the documents are shared. Cloud Run only. The built-in Drive nodes use the `drive.file` scope, which does not reach existing documents |
+| Slack | built-in Slack nodes | OAuth "Connection" of the signed-in person; app secrets in Secret Manager; works on the Slack Free plan |
+| Jira | built-in Jira nodes | OAuth "Connection" of the signed-in person; app secrets in Secret Manager; works on the Jira Cloud Free plan |
 
 The BigQuery query node is read-only: it dry-runs the statement first, refuses anything
 that is not a `SELECT`, and refuses queries that would scan more than 2 GB (both limits
@@ -126,6 +126,7 @@ Known limits of this stage:
 |---|---|---|
 | Data analyst (BigQuery) | describe, run query | "What are the top 5 product categories by revenue?" |
 | Repository guide (GitHub) | list files, read file | "What does the repository mdemin729/sre-assistant do?" |
+| Document assistant (Google Docs) | list shared documents, read document (Cloud Run only) | "What does the onboarding document say about access requests?" |
 | Research assistant | all four + memory | "How many users are in the shop dataset, and which langflow image tag is used in oss/docker-compose.yml of mdemin729/sre-assistant?" |
 
 The default dataset is the public `bigquery-public-data.thelook_ecommerce` (an online
@@ -168,6 +169,7 @@ scripts/30-cloud-infra.sh   APIs, service account, roles, Cloud SQL, secrets
 scripts/31-build-images.sh  images via Cloud Build
 scripts/32-deploy.sh        Cloud Run service from cloud/service.template.yaml
 scripts/33-enable-iap.sh    Identity-Aware Proxy and who may sign in
+scripts/34-oauth-registrations.sh  Slack and Jira app credentials -> Secret Manager (interactive)
 cloud/                      Dockerfiles, Cloud Build config, Cloud Run service template
 docs/IAM.md                 every role granted and why
 docs/ACCOUNTS.md            what the owner creates for Slack, Jira, Google Docs

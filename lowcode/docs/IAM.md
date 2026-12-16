@@ -17,7 +17,7 @@ One identity for the three containers of the service (Langflow, LiteLLM, collect
 | `roles/monitoring.metricWriter` | project | OTLP metrics are stored in Cloud Monitoring |
 | `roles/logging.logWriter` | project | Container logs |
 | `roles/serviceusage.serviceUsageConsumer` | project | The nodes name this project as quota project in API calls |
-| `roles/secretmanager.secretAccessor` | each `lowcode-*` secret | Read its own five secrets, nothing else |
+| `roles/secretmanager.secretAccessor` | each `lowcode-*` secret | Read its own six secrets, nothing else |
 
 Broader than strictly needed: `aiplatform.user` covers all of Vertex AI, not just one
 model and one Memory Bank instance. Acceptable for a demo project; a production setup

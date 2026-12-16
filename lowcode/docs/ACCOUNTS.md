@@ -1,9 +1,24 @@
 # Accounts and OAuth apps for stage 2 (Slack, Jira, Google Docs)
 
 These steps create accounts and app registrations, so only the owner can do them.
-Client secrets never go into the repository or into chat: they are typed into Langflow
-(**Settings > Connections > Manage providers**), which stores them encrypted in its
-database.
+Client secrets never go into the repository or into chat. The owner types them into
+`scripts/34-oauth-registrations.sh`, which stores them in Secret Manager
+(`lowcode-oauth-registrations`); the Cloud Run service reads them at start as
+`LANGFLOW_CONNECTION_OAUTH_REGISTRATIONS`. (Langflow's own screen for this,
+*Settings > Connections > Manage providers*, is only shown to a Langflow superuser, and
+a person who signs in through IAP is not one.)
+
+## The whole procedure
+
+1. Create the Slack app and the Jira OAuth app as described below. Both need the
+   callback URL of the cloud service.
+2. `bash scripts/34-oauth-registrations.sh` in an interactive terminal: paste the client
+   id and secret of each app.
+3. `bash scripts/32-deploy.sh`: the service picks the registrations up at start.
+4. In Langflow: *Settings > Connections > Add connection*, choose the provider, give the
+   connection a handle, *Continue*, and approve the consent screen of Slack or Atlassian.
+5. In a flow: drag a Slack or Jira node from the palette, pick the connection in the
+   node, switch on *Tool Mode* and wire it to an Agent.
 
 The scopes and callback paths below are the ones Langflow 1.14 checks; they were read
 from its source (`capabilities.v1.json` of each bundle and
@@ -82,13 +97,8 @@ inactive free site.
    classic scopes: `read:jira-work`, `write:jira-work`, `read:jira-user`.
    (Langflow also requests `offline_access`; it is not configured in the console.)
 5. *Authorization* -> *OAuth 2.0 (3LO)* -> *Add* -> callback URL
-   `http://localhost:7861/api/v1/connections/oauth/jira/callback`
-   (add the Cloud Run one after stage 4).
+   `https://lowcode-imhjuenyhq-uc.a.run.app/api/v1/connections/oauth/jira/callback`
 6. *Settings*: the Client ID and Secret are here.
-
-In Langflow the registration needs: provider `jira`, the client id and secret, the
-redirect URL from step 5, the four scopes (`offline_access`, `read:jira-user`,
-`read:jira-work`, `write:jira-work`) and tenant = the Cloud ID.
 
 Nodes: *Search Issues*, *Read Issue*, *Create Issue*, *Update Issue*, *Transition
 Issue*. If Jira turns out to be unusable, GitHub Issues is the replacement (built-in
@@ -96,15 +106,15 @@ GitHub bundle, through a GitHub App).
 
 ## Google Docs
 
-No OAuth client is planned. Langflow's built-in Drive nodes ask for the `drive.file`
+No OAuth client is needed. Langflow's built-in Drive nodes ask for the `drive.file`
 scope, which only reaches files created by the app or picked through it, not existing
-documents. Instead stage 2 adds an own node that reads a document as the service
-account of the workbench:
+documents. The workbench has its own nodes, *Google Docs: List Shared Documents* and
+*Google Docs: Read Document*, which read as the service account of the workbench:
 
-1. The service account of the workbench exists (stage 4):
-   `lowcode-langflow@sre-agent-517521.iam.gserviceaccount.com`.
-2. The owner shares the demo documents, or a folder, with the service account's e-mail
-   address as *Viewer*.
+Share each demo document (or a folder) with
+`lowcode-langflow@sre-agent-517521.iam.gserviceaccount.com` as *Viewer*, with the normal
+Share dialog. That is the whole setup; the owners of the documents decide what the
+agents may read.
 
-Locally the node will impersonate that service account from the owner's ADC, so there
-is still no key file. This approach is not tested yet.
+These nodes work on Cloud Run only: the gcloud credentials of a developer machine do
+not carry the Drive scope.
