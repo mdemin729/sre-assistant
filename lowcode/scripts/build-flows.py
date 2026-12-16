@@ -122,6 +122,8 @@ GH_LIST = ("github_public", "GitHubListFiles")
 GH_READ = ("github_public", "GitHubReadFile")
 REMEMBER = ("google_cloud", "MemoryBankRemember")
 RECALL = ("google_cloud", "MemoryBankRecall")
+DOCS_LIST = ("google_cloud", "GoogleDocsList")
+DOCS_READ = ("google_cloud", "GoogleDocsRead")
 
 FLOWS = [
     agent_flow(
@@ -162,6 +164,17 @@ FLOWS = [
         "For GitHub: list files, then read only the files that matter.\n"
         "Name the sources you used at the end of the answer, including memory when it changed the answer.",
         [RECALL, REMEMBER, BQ_DESCRIBE, BQ, GH_LIST, GH_READ],
+    ),
+    agent_flow(
+        "Document assistant (Google Docs)",
+        "docs-assistant",
+        "Answers from the Google Docs that were shared with the workbench's service account. Cloud Run only.",
+        "You answer questions from the team's Google Docs.\n"
+        "List the shared documents first (filter by words from the question), then read the ones that matter. "
+        "Read at most four documents.\n"
+        "Answer only from what the documents say and name the documents you used. "
+        "If no shared document covers the question, say so and say that a document has to be shared with the workbench.",
+        [DOCS_LIST, DOCS_READ],
     ),
 ]
 

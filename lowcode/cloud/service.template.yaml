@@ -63,6 +63,10 @@ spec:
               valueFrom: {secretKeyRef: {name: lowcode-api-key, key: latest}}
             - name: OPENAI_COMPATIBLE_API_KEY
               valueFrom: {secretKeyRef: {name: lowcode-litellm-key, key: latest}}
+            # OAuth apps (client id and secret) of Slack and Jira: a JSON object keyed by
+            # registration id, see scripts/34-oauth-registrations.sh.
+            - name: LANGFLOW_CONNECTION_OAUTH_REGISTRATIONS
+              valueFrom: {secretKeyRef: {name: lowcode-oauth-registrations, key: latest}}
             - {name: LANGFLOW_SUPERUSER, value: admin}
             - {name: LANGFLOW_AUTO_LOGIN, value: "false"}
             - {name: LANGFLOW_API_KEY_SOURCE, value: env}

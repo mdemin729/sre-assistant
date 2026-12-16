@@ -84,6 +84,9 @@ secret lowcode-secret-key "$(openssl rand -base64 32 | tr '+/' '-_')"   # Fernet
 secret lowcode-superuser-password "$(rnd 12)"
 secret lowcode-api-key "sk-$(rnd 24)"
 secret lowcode-litellm-key "sk-$(rnd 24)"
+# OAuth apps of Slack and Jira for Langflow Connections; filled in by the owner with
+# scripts/34-oauth-registrations.sh. Starts as an empty JSON object.
+secret lowcode-oauth-registrations "{}"
 
 echo ">> Memory Bank instance"
 bash scripts/20-create-memory-bank.sh | grep '>> projects' || true
