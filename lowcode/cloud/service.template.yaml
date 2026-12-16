@@ -1,0 +1,120 @@
+# Cloud Run service of the Langflow workbench: three containers in one instance.
+# scripts/32-deploy.sh fills in the placeholders and applies the file.
+#
+#   langflow  the only container that receives requests (port 7860)
+#   litellm   sidecar on localhost:4000, calls Gemini on Vertex AI as the service account
+#   otel      sidecar on localhost:4318, forwards OTLP to Cloud Trace / Monitoring
+#
+# No keys: the three containers use the service account of the service through the
+# metadata server. Secrets come from Secret Manager as environment variables.
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: ${SERVICE}
+  annotations:
+    run.googleapis.com/ingress: all
+spec:
+  template:
+    metadata:
+      annotations:
+        # Scale to zero when idle; one instance at most (Langflow keeps a per-instance
+        # cache and would need Redis to run several).
+        autoscaling.knative.dev/minScale: "0"
+        autoscaling.knative.dev/maxScale: "1"
+        run.googleapis.com/execution-environment: gen2
+        run.googleapis.com/startup-cpu-boost: "true"
+        run.googleapis.com/cloudsql-instances: ${SQL_CONNECTION}
+        # Start the sidecars first: Langflow needs both from its first request.
+        run.googleapis.com/container-dependencies: '{"langflow":["litellm","otel"]}'
+    spec:
+      serviceAccountName: ${SA}
+      timeoutSeconds: 900
+      containerConcurrency: 40
+      containers:
+        - name: langflow
+          image: ${IMAGES}/langflow:${TAG}
+          ports:
+            - containerPort: 7860
+          resources:
+            limits:
+              cpu: "2"
+              memory: 3Gi
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 7860
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 36
+          env:
+            - name: LANGFLOW_DATABASE_URL
+              valueFrom: {secretKeyRef: {name: lowcode-database-url, key: latest}}
+            - name: LANGFLOW_SECRET_KEY
+              valueFrom: {secretKeyRef: {name: lowcode-secret-key, key: latest}}
+            - name: LANGFLOW_SUPERUSER_PASSWORD
+              valueFrom: {secretKeyRef: {name: lowcode-superuser-password, key: latest}}
+            - name: LANGFLOW_API_KEY
+              valueFrom: {secretKeyRef: {name: lowcode-api-key, key: latest}}
+            - name: OPENAI_COMPATIBLE_API_KEY
+              valueFrom: {secretKeyRef: {name: lowcode-litellm-key, key: latest}}
+            - {name: LANGFLOW_SUPERUSER, value: admin}
+            - {name: LANGFLOW_AUTO_LOGIN, value: "false"}
+            - {name: LANGFLOW_API_KEY_SOURCE, value: env}
+            - {name: LANGFLOW_CONFIG_DIR, value: /tmp/langflow}
+            - {name: DO_NOT_TRACK, value: "true"}
+            # JSON lines on stdout: Cloud Run sends them to Cloud Logging as they are.
+            - {name: LANGFLOW_LOG_ENV, value: container_json}
+            - {name: LANGFLOW_LOG_LEVEL, value: INFO}
+            - {name: GOOGLE_CLOUD_PROJECT, value: "${PROJECT}"}
+            - {name: MEMORY_BANK, value: "${MEMORY_BANK}"}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://localhost:4318"}
+            - {name: OTEL_SERVICE_NAME, value: langflow}
+            - {name: OPENAI_COMPATIBLE_BASE_URL, value: "http://localhost:4000/v1"}
+            - {name: LANGFLOW_VARIABLES_TO_GET_FROM_ENVIRONMENT, value: "OPENAI_COMPATIBLE_BASE_URL,OPENAI_COMPATIBLE_API_KEY"}
+            - {name: LANGFLOW_SSRF_ALLOWED_HOSTS, value: localhost}
+            - {name: LANGFLOW_PROVIDER_CREDENTIAL_ALLOWED_HOSTS, value: "http://localhost"}
+            # Sign-in through Identity-Aware Proxy: IAP puts a signed JWT into this header on
+            # every request; Langflow verifies it against Google's public keys and creates the
+            # local user on first sight. Without IAP in front the header is absent and
+            # Langflow's own login applies.
+            - {name: LANGFLOW_EXTERNAL_AUTH_ENABLED, value: "true"}
+            - {name: LANGFLOW_EXTERNAL_AUTH_PROVIDER, value: google-iap}
+            - {name: LANGFLOW_EXTERNAL_AUTH_TOKEN_HEADER, value: x-goog-iap-jwt-assertion}
+            - {name: LANGFLOW_EXTERNAL_AUTH_JWKS_URL, value: "https://www.gstatic.com/iap/verify/public_key-jwk"}
+            - {name: LANGFLOW_EXTERNAL_AUTH_ALGORITHMS, value: ES256}
+            - {name: LANGFLOW_EXTERNAL_AUTH_ISSUER, value: "https://cloud.google.com/iap"}
+            - {name: LANGFLOW_EXTERNAL_AUTH_AUDIENCE, value: "/projects/${PROJECT_NUMBER}/locations/${REGION}/services/${SERVICE}"}
+            - {name: LANGFLOW_EXTERNAL_AUTH_USERNAME_CLAIM, value: email}
+            - {name: LANGFLOW_EXTERNAL_AUTH_EMAIL_CLAIM, value: email}
+        - name: litellm
+          image: ${IMAGES}/litellm:${TAG}
+          resources:
+            limits:
+              cpu: "1"
+              memory: 1536Mi
+          startupProbe:
+            httpGet:
+              path: /health/liveliness
+              port: 4000
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 36
+          env:
+            - name: LITELLM_MASTER_KEY
+              valueFrom: {secretKeyRef: {name: lowcode-litellm-key, key: latest}}
+            - {name: GOOGLE_CLOUD_PROJECT, value: "${PROJECT}"}
+        - name: otel
+          image: ${IMAGES}/otel:${TAG}
+          resources:
+            limits:
+              cpu: "0.5"
+              memory: 256Mi
+          startupProbe:
+            httpGet:
+              path: /
+              port: 13133
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 12
+          env:
+            - {name: GOOGLE_CLOUD_PROJECT, value: "${PROJECT}"}

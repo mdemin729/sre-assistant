@@ -55,7 +55,7 @@ in 2025 for unlisted distributed apps.
 4. The redirect URL is added later. Slack is expected to refuse a plain-HTTP redirect
    URL, so the Slack connection is made after stage 4, when Langflow has an HTTPS
    address on Cloud Run. Then: *OAuth & Permissions* -> *Redirect URLs* ->
-   `https://<cloud run host>/api/v1/connections/oauth/slack/callback`.
+   `https://lowcode-imhjuenyhq-uc.a.run.app/api/v1/connections/oauth/slack/callback`.
 
 What the nodes do: *Search*, *Read Thread*, *Send Message*, *Create Canvas* act as the
 signed-in user; *Post Message*, *Add Reaction*, *List Channel Members* act as the bot
@@ -101,7 +101,8 @@ scope, which only reaches files created by the app or picked through it, not exi
 documents. Instead stage 2 adds an own node that reads a document as the service
 account of the workbench:
 
-1. (done by the scripts in stage 4) a service account for the workbench exists.
+1. The service account of the workbench exists (stage 4):
+   `lowcode-langflow@sre-agent-517521.iam.gserviceaccount.com`.
 2. The owner shares the demo documents, or a folder, with the service account's e-mail
    address as *Viewer*.
 

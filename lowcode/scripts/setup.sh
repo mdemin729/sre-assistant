@@ -2,11 +2,21 @@
 # Imports the demo flows from flows/ into Langflow. Idempotent: a flow that already
 # exists is left alone (it may have been edited in the UI) unless --replace is given.
 #   bash scripts/setup.sh [--replace]
+# For the Cloud Run deployment, start `gcloud run services proxy lowcode --port 7862`
+# and run:  TARGET=cloud bash scripts/setup.sh [--replace]
+# The admin password is then read from Secret Manager into memory, not from .env.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 set -a; . ./.env; set +a
-LANGFLOW=http://localhost:7861
 REPLACE="${1:-}"
+if [[ "${TARGET:-local}" == "cloud" ]]; then
+  source scripts/cloud-env.sh
+  LANGFLOW=http://localhost:7862
+  LANGFLOW_SUPERUSER=admin
+  LANGFLOW_SUPERUSER_PASSWORD="$(gcloud secrets versions access latest --secret lowcode-superuser-password --project "${PROJECT}")"
+else
+  LANGFLOW=http://localhost:7861
+fi
 
 printf '>> waiting for Langflow '
 until curl -sf "${LANGFLOW}/health" >/dev/null; do printf '.'; sleep 5; done; echo ok
@@ -33,5 +43,6 @@ done
 
 cat <<INFO
 
-Open http://localhost:7861  (user ${LANGFLOW_SUPERUSER}, password: LANGFLOW_SUPERUSER_PASSWORD in lowcode/.env)
+Flows imported into ${LANGFLOW}.
+Local: http://localhost:7861, user admin, password LANGFLOW_SUPERUSER_PASSWORD in lowcode/.env
 INFO

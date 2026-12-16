@@ -1,0 +1,17 @@
+# Builds the three images of the Cloud Run service. Run by scripts/31-build-images.sh.
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: [build, -f, cloud/langflow.Dockerfile, -t, "${_IMAGES}/langflow:${_TAG}", .]
+  - name: gcr.io/cloud-builders/docker
+    args: [build, -f, cloud/litellm.Dockerfile, -t, "${_IMAGES}/litellm:${_TAG}", .]
+  - name: gcr.io/cloud-builders/docker
+    args: [build, -f, cloud/otel.Dockerfile, -t, "${_IMAGES}/otel:${_TAG}", .]
+images:
+  - "${_IMAGES}/langflow:${_TAG}"
+  - "${_IMAGES}/litellm:${_TAG}"
+  - "${_IMAGES}/otel:${_TAG}"
+timeout: 1800s
+# The build runs as the project's dedicated build identity (run-builder), not as the
+# default Compute Engine account; a user-specified identity must log to Cloud Logging.
+options:
+  logging: CLOUD_LOGGING_ONLY

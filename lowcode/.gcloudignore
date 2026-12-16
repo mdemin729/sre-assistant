@@ -1,0 +1,10 @@
+# What `gcloud builds submit` must NOT upload. Local secrets first.
+.env
+*.local
+.git
+.gitignore
+**/__pycache__/
+flows/
+docs/
+scripts/
+README.md
