@@ -6,7 +6,7 @@
   "nodes": [
    {
     "data": {
-     "id": "ChatInput-ungVL",
+     "id": "ChatInput-KxYnX",
      "node": {
       "base_classes": [
        "Message"
@@ -272,7 +272,7 @@
      "type": "ChatInput"
     },
     "dragging": false,
-    "id": "ChatInput-ungVL",
+    "id": "ChatInput-KxYnX",
     "position": {
      "x": 0,
      "y": 300
@@ -284,14 +284,14 @@
     }
    },
    {
-    "id": "GoogleDocsList-VO4CL",
+    "id": "GoogleDocsList-E1tb7",
     "type": "genericNode",
     "position": {
      "x": 400,
      "y": 40
     },
     "data": {
-     "id": "GoogleDocsList-VO4CL",
+     "id": "GoogleDocsList-E1tb7",
      "type": "GoogleDocsList",
      "showNode": true,
      "node": {
@@ -452,14 +452,14 @@
     }
    },
    {
-    "id": "GoogleDocsRead-8YTIi",
+    "id": "GoogleDocsRead-VwoDL",
     "type": "genericNode",
     "position": {
      "x": 400,
      "y": 420
     },
     "data": {
-     "id": "GoogleDocsRead-8YTIi",
+     "id": "GoogleDocsRead-VwoDL",
      "type": "GoogleDocsRead",
      "showNode": true,
      "node": {
@@ -642,7 +642,7 @@
    },
    {
     "data": {
-     "id": "Agent-WfQ01",
+     "id": "Agent-bq8zq",
      "node": {
       "base_classes": [
        "Message"
@@ -1284,7 +1284,7 @@
      "type": "Agent"
     },
     "dragging": false,
-    "id": "Agent-WfQ01",
+    "id": "Agent-bq8zq",
     "position": {
      "x": 900,
      "y": 150
@@ -1297,7 +1297,7 @@
    },
    {
     "data": {
-     "id": "ChatOutput-Mz7sz",
+     "id": "ChatOutput-lqYmq",
      "node": {
       "base_classes": [
        "Message"
@@ -1569,7 +1569,7 @@
      "type": "ChatOutput"
     },
     "dragging": false,
-    "id": "ChatOutput-Mz7sz",
+    "id": "ChatOutput-lqYmq",
     "position": {
      "x": 1400,
      "y": 300
@@ -1583,15 +1583,15 @@
   ],
   "edges": [
    {
-    "id": "reactflow__edge-ChatInput-ungVL{\u0153dataType\u0153:\u0153ChatInput\u0153,\u0153id\u0153:\u0153ChatInput-ungVL\u0153,\u0153name\u0153:\u0153message\u0153,\u0153output_types\u0153:[\u0153Message\u0153]}-Agent-WfQ01{\u0153fieldName\u0153:\u0153input_value\u0153,\u0153id\u0153:\u0153Agent-WfQ01\u0153,\u0153inputTypes\u0153:[\u0153Message\u0153],\u0153type\u0153:\u0153str\u0153}",
-    "source": "ChatInput-ungVL",
-    "target": "Agent-WfQ01",
-    "sourceHandle": "{\u0153dataType\u0153: \u0153ChatInput\u0153, \u0153id\u0153: \u0153ChatInput-ungVL\u0153, \u0153name\u0153: \u0153message\u0153, \u0153output_types\u0153: [\u0153Message\u0153]}",
-    "targetHandle": "{\u0153fieldName\u0153: \u0153input_value\u0153, \u0153id\u0153: \u0153Agent-WfQ01\u0153, \u0153inputTypes\u0153: [\u0153Message\u0153], \u0153type\u0153: \u0153str\u0153}",
+    "id": "reactflow__edge-ChatInput-KxYnX{\u0153dataType\u0153:\u0153ChatInput\u0153,\u0153id\u0153:\u0153ChatInput-KxYnX\u0153,\u0153name\u0153:\u0153message\u0153,\u0153output_types\u0153:[\u0153Message\u0153]}-Agent-bq8zq{\u0153fieldName\u0153:\u0153input_value\u0153,\u0153id\u0153:\u0153Agent-bq8zq\u0153,\u0153inputTypes\u0153:[\u0153Message\u0153],\u0153type\u0153:\u0153str\u0153}",
+    "source": "ChatInput-KxYnX",
+    "target": "Agent-bq8zq",
+    "sourceHandle": "{\u0153dataType\u0153: \u0153ChatInput\u0153, \u0153id\u0153: \u0153ChatInput-KxYnX\u0153, \u0153name\u0153: \u0153message\u0153, \u0153output_types\u0153: [\u0153Message\u0153]}",
+    "targetHandle": "{\u0153fieldName\u0153: \u0153input_value\u0153, \u0153id\u0153: \u0153Agent-bq8zq\u0153, \u0153inputTypes\u0153: [\u0153Message\u0153], \u0153type\u0153: \u0153str\u0153}",
     "data": {
      "sourceHandle": {
       "dataType": "ChatInput",
-      "id": "ChatInput-ungVL",
+      "id": "ChatInput-KxYnX",
       "name": "message",
       "output_types": [
        "Message"
@@ -1599,7 +1599,7 @@
      },
      "targetHandle": {
       "fieldName": "input_value",
-      "id": "Agent-WfQ01",
+      "id": "Agent-bq8zq",
       "inputTypes": [
        "Message"
       ],
@@ -1611,15 +1611,15 @@
     "selected": false
    },
    {
-    "id": "reactflow__edge-Agent-WfQ01{\u0153dataType\u0153:\u0153Agent\u0153,\u0153id\u0153:\u0153Agent-WfQ01\u0153,\u0153name\u0153:\u0153response\u0153,\u0153output_types\u0153:[\u0153Message\u0153]}-ChatOutput-Mz7sz{\u0153fieldName\u0153:\u0153input_value\u0153,\u0153id\u0153:\u0153ChatOutput-Mz7sz\u0153,\u0153inputTypes\u0153:[\u0153Data\u0153,\u0153JSON\u0153,\u0153DataFrame\u0153,\u0153Table\u0153,\u0153Message\u0153],\u0153type\u0153:\u0153other\u0153}",
-    "source": "Agent-WfQ01",
-    "target": "ChatOutput-Mz7sz",
-    "sourceHandle": "{\u0153dataType\u0153: \u0153Agent\u0153, \u0153id\u0153: \u0153Agent-WfQ01\u0153, \u0153name\u0153: \u0153response\u0153, \u0153output_types\u0153: [\u0153Message\u0153]}",
-    "targetHandle": "{\u0153fieldName\u0153: \u0153input_value\u0153, \u0153id\u0153: \u0153ChatOutput-Mz7sz\u0153, \u0153inputTypes\u0153: [\u0153Data\u0153, \u0153JSON\u0153, \u0153DataFrame\u0153, \u0153Table\u0153, \u0153Message\u0153], \u0153type\u0153: \u0153other\u0153}",
+    "id": "reactflow__edge-Agent-bq8zq{\u0153dataType\u0153:\u0153Agent\u0153,\u0153id\u0153:\u0153Agent-bq8zq\u0153,\u0153name\u0153:\u0153response\u0153,\u0153output_types\u0153:[\u0153Message\u0153]}-ChatOutput-lqYmq{\u0153fieldName\u0153:\u0153input_value\u0153,\u0153id\u0153:\u0153ChatOutput-lqYmq\u0153,\u0153inputTypes\u0153:[\u0153Data\u0153,\u0153JSON\u0153,\u0153DataFrame\u0153,\u0153Table\u0153,\u0153Message\u0153],\u0153type\u0153:\u0153other\u0153}",
+    "source": "Agent-bq8zq",
+    "target": "ChatOutput-lqYmq",
+    "sourceHandle": "{\u0153dataType\u0153: \u0153Agent\u0153, \u0153id\u0153: \u0153Agent-bq8zq\u0153, \u0153name\u0153: \u0153response\u0153, \u0153output_types\u0153: [\u0153Message\u0153]}",
+    "targetHandle": "{\u0153fieldName\u0153: \u0153input_value\u0153, \u0153id\u0153: \u0153ChatOutput-lqYmq\u0153, \u0153inputTypes\u0153: [\u0153Data\u0153, \u0153JSON\u0153, \u0153DataFrame\u0153, \u0153Table\u0153, \u0153Message\u0153], \u0153type\u0153: \u0153other\u0153}",
     "data": {
      "sourceHandle": {
       "dataType": "Agent",
-      "id": "Agent-WfQ01",
+      "id": "Agent-bq8zq",
       "name": "response",
       "output_types": [
        "Message"
@@ -1627,7 +1627,7 @@
      },
      "targetHandle": {
       "fieldName": "input_value",
-      "id": "ChatOutput-Mz7sz",
+      "id": "ChatOutput-lqYmq",
       "inputTypes": [
        "Data",
        "JSON",
@@ -1643,15 +1643,15 @@
     "selected": false
    },
    {
-    "id": "reactflow__edge-GoogleDocsList-VO4CL{\u0153dataType\u0153:\u0153GoogleDocsList\u0153,\u0153id\u0153:\u0153GoogleDocsList-VO4CL\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-WfQ01{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-WfQ01\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
-    "source": "GoogleDocsList-VO4CL",
-    "target": "Agent-WfQ01",
-    "sourceHandle": "{\u0153dataType\u0153: \u0153GoogleDocsList\u0153, \u0153id\u0153: \u0153GoogleDocsList-VO4CL\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
-    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-WfQ01\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
+    "id": "reactflow__edge-GoogleDocsList-E1tb7{\u0153dataType\u0153:\u0153GoogleDocsList\u0153,\u0153id\u0153:\u0153GoogleDocsList-E1tb7\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-bq8zq{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-bq8zq\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
+    "source": "GoogleDocsList-E1tb7",
+    "target": "Agent-bq8zq",
+    "sourceHandle": "{\u0153dataType\u0153: \u0153GoogleDocsList\u0153, \u0153id\u0153: \u0153GoogleDocsList-E1tb7\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
+    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-bq8zq\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
     "data": {
      "sourceHandle": {
       "dataType": "GoogleDocsList",
-      "id": "GoogleDocsList-VO4CL",
+      "id": "GoogleDocsList-E1tb7",
       "name": "component_as_tool",
       "output_types": [
        "Tool"
@@ -1659,7 +1659,7 @@
      },
      "targetHandle": {
       "fieldName": "tools",
-      "id": "Agent-WfQ01",
+      "id": "Agent-bq8zq",
       "inputTypes": [
        "Tool"
       ],
@@ -1671,15 +1671,15 @@
     "selected": false
    },
    {
-    "id": "reactflow__edge-GoogleDocsRead-8YTIi{\u0153dataType\u0153:\u0153GoogleDocsRead\u0153,\u0153id\u0153:\u0153GoogleDocsRead-8YTIi\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-WfQ01{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-WfQ01\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
-    "source": "GoogleDocsRead-8YTIi",
-    "target": "Agent-WfQ01",
-    "sourceHandle": "{\u0153dataType\u0153: \u0153GoogleDocsRead\u0153, \u0153id\u0153: \u0153GoogleDocsRead-8YTIi\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
-    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-WfQ01\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
+    "id": "reactflow__edge-GoogleDocsRead-VwoDL{\u0153dataType\u0153:\u0153GoogleDocsRead\u0153,\u0153id\u0153:\u0153GoogleDocsRead-VwoDL\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-bq8zq{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-bq8zq\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
+    "source": "GoogleDocsRead-VwoDL",
+    "target": "Agent-bq8zq",
+    "sourceHandle": "{\u0153dataType\u0153: \u0153GoogleDocsRead\u0153, \u0153id\u0153: \u0153GoogleDocsRead-VwoDL\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
+    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-bq8zq\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
     "data": {
      "sourceHandle": {
       "dataType": "GoogleDocsRead",
-      "id": "GoogleDocsRead-8YTIi",
+      "id": "GoogleDocsRead-VwoDL",
       "name": "component_as_tool",
       "output_types": [
        "Tool"
@@ -1687,7 +1687,7 @@
      },
      "targetHandle": {
       "fieldName": "tools",
-      "id": "Agent-WfQ01",
+      "id": "Agent-bq8zq",
       "inputTypes": [
        "Tool"
       ],

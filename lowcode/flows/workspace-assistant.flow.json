@@ -6,7 +6,7 @@
   "nodes": [
    {
     "data": {
-     "id": "ChatInput-qnfNV",
+     "id": "ChatInput-lsGl1",
      "node": {
       "base_classes": [
        "Message"
@@ -272,7 +272,7 @@
      "type": "ChatInput"
     },
     "dragging": false,
-    "id": "ChatInput-qnfNV",
+    "id": "ChatInput-lsGl1",
     "position": {
      "x": 0,
      "y": 300
@@ -284,14 +284,14 @@
     }
    },
    {
-    "id": "SlackSearchComponent-xKbQN",
+    "id": "SlackSearchComponent-sbBat",
     "type": "genericNode",
     "position": {
      "x": 400,
      "y": 40
     },
     "data": {
-     "id": "SlackSearchComponent-xKbQN",
+     "id": "SlackSearchComponent-sbBat",
      "type": "SlackSearchComponent",
      "showNode": true,
      "node": {
@@ -673,14 +673,14 @@
     }
    },
    {
-    "id": "SlackReadThreadComponent-v3a5E",
+    "id": "SlackReadThreadComponent-HUFEK",
     "type": "genericNode",
     "position": {
      "x": 400,
      "y": 420
     },
     "data": {
-     "id": "SlackReadThreadComponent-v3a5E",
+     "id": "SlackReadThreadComponent-HUFEK",
      "type": "SlackReadThreadComponent",
      "showNode": true,
      "node": {
@@ -1066,14 +1066,14 @@
     }
    },
    {
-    "id": "JiraSearchIssuesComponent-6Bwye",
+    "id": "JiraSearchIssuesComponent-ooWdQ",
     "type": "genericNode",
     "position": {
      "x": 400,
      "y": 800
     },
     "data": {
-     "id": "JiraSearchIssuesComponent-6Bwye",
+     "id": "JiraSearchIssuesComponent-ooWdQ",
      "type": "JiraSearchIssuesComponent",
      "showNode": true,
      "node": {
@@ -1336,14 +1336,14 @@
     }
    },
    {
-    "id": "JiraReadIssueComponent-PgPEs",
+    "id": "JiraReadIssueComponent-CmS0m",
     "type": "genericNode",
     "position": {
      "x": 400,
      "y": 1180
     },
     "data": {
-     "id": "JiraReadIssueComponent-PgPEs",
+     "id": "JiraReadIssueComponent-CmS0m",
      "type": "JiraReadIssueComponent",
      "showNode": true,
      "node": {
@@ -1540,14 +1540,14 @@
     }
    },
    {
-    "id": "GoogleDocsList-PEdg0",
+    "id": "GoogleDocsList-cbqDv",
     "type": "genericNode",
     "position": {
      "x": 400,
      "y": 1560
     },
     "data": {
-     "id": "GoogleDocsList-PEdg0",
+     "id": "GoogleDocsList-cbqDv",
      "type": "GoogleDocsList",
      "showNode": true,
      "node": {
@@ -1708,14 +1708,14 @@
     }
    },
    {
-    "id": "GoogleDocsRead-dRcQv",
+    "id": "GoogleDocsRead-JUgpA",
     "type": "genericNode",
     "position": {
      "x": 400,
      "y": 1940
     },
     "data": {
-     "id": "GoogleDocsRead-dRcQv",
+     "id": "GoogleDocsRead-JUgpA",
      "type": "GoogleDocsRead",
      "showNode": true,
      "node": {
@@ -1898,7 +1898,7 @@
    },
    {
     "data": {
-     "id": "Agent-qi641",
+     "id": "Agent-SkOEj",
      "node": {
       "base_classes": [
        "Message"
@@ -2540,7 +2540,7 @@
      "type": "Agent"
     },
     "dragging": false,
-    "id": "Agent-qi641",
+    "id": "Agent-SkOEj",
     "position": {
      "x": 900,
      "y": 150
@@ -2553,7 +2553,7 @@
    },
    {
     "data": {
-     "id": "ChatOutput-XQoxS",
+     "id": "ChatOutput-kE0e8",
      "node": {
       "base_classes": [
        "Message"
@@ -2825,7 +2825,7 @@
      "type": "ChatOutput"
     },
     "dragging": false,
-    "id": "ChatOutput-XQoxS",
+    "id": "ChatOutput-kE0e8",
     "position": {
      "x": 1400,
      "y": 300
@@ -2839,15 +2839,15 @@
   ],
   "edges": [
    {
-    "id": "reactflow__edge-ChatInput-qnfNV{\u0153dataType\u0153:\u0153ChatInput\u0153,\u0153id\u0153:\u0153ChatInput-qnfNV\u0153,\u0153name\u0153:\u0153message\u0153,\u0153output_types\u0153:[\u0153Message\u0153]}-Agent-qi641{\u0153fieldName\u0153:\u0153input_value\u0153,\u0153id\u0153:\u0153Agent-qi641\u0153,\u0153inputTypes\u0153:[\u0153Message\u0153],\u0153type\u0153:\u0153str\u0153}",
-    "source": "ChatInput-qnfNV",
-    "target": "Agent-qi641",
-    "sourceHandle": "{\u0153dataType\u0153: \u0153ChatInput\u0153, \u0153id\u0153: \u0153ChatInput-qnfNV\u0153, \u0153name\u0153: \u0153message\u0153, \u0153output_types\u0153: [\u0153Message\u0153]}",
-    "targetHandle": "{\u0153fieldName\u0153: \u0153input_value\u0153, \u0153id\u0153: \u0153Agent-qi641\u0153, \u0153inputTypes\u0153: [\u0153Message\u0153], \u0153type\u0153: \u0153str\u0153}",
+    "id": "reactflow__edge-ChatInput-lsGl1{\u0153dataType\u0153:\u0153ChatInput\u0153,\u0153id\u0153:\u0153ChatInput-lsGl1\u0153,\u0153name\u0153:\u0153message\u0153,\u0153output_types\u0153:[\u0153Message\u0153]}-Agent-SkOEj{\u0153fieldName\u0153:\u0153input_value\u0153,\u0153id\u0153:\u0153Agent-SkOEj\u0153,\u0153inputTypes\u0153:[\u0153Message\u0153],\u0153type\u0153:\u0153str\u0153}",
+    "source": "ChatInput-lsGl1",
+    "target": "Agent-SkOEj",
+    "sourceHandle": "{\u0153dataType\u0153: \u0153ChatInput\u0153, \u0153id\u0153: \u0153ChatInput-lsGl1\u0153, \u0153name\u0153: \u0153message\u0153, \u0153output_types\u0153: [\u0153Message\u0153]}",
+    "targetHandle": "{\u0153fieldName\u0153: \u0153input_value\u0153, \u0153id\u0153: \u0153Agent-SkOEj\u0153, \u0153inputTypes\u0153: [\u0153Message\u0153], \u0153type\u0153: \u0153str\u0153}",
     "data": {
      "sourceHandle": {
       "dataType": "ChatInput",
-      "id": "ChatInput-qnfNV",
+      "id": "ChatInput-lsGl1",
       "name": "message",
       "output_types": [
        "Message"
@@ -2855,7 +2855,7 @@
      },
      "targetHandle": {
       "fieldName": "input_value",
-      "id": "Agent-qi641",
+      "id": "Agent-SkOEj",
       "inputTypes": [
        "Message"
       ],
@@ -2867,15 +2867,15 @@
     "selected": false
    },
    {
-    "id": "reactflow__edge-Agent-qi641{\u0153dataType\u0153:\u0153Agent\u0153,\u0153id\u0153:\u0153Agent-qi641\u0153,\u0153name\u0153:\u0153response\u0153,\u0153output_types\u0153:[\u0153Message\u0153]}-ChatOutput-XQoxS{\u0153fieldName\u0153:\u0153input_value\u0153,\u0153id\u0153:\u0153ChatOutput-XQoxS\u0153,\u0153inputTypes\u0153:[\u0153Data\u0153,\u0153JSON\u0153,\u0153DataFrame\u0153,\u0153Table\u0153,\u0153Message\u0153],\u0153type\u0153:\u0153other\u0153}",
-    "source": "Agent-qi641",
-    "target": "ChatOutput-XQoxS",
-    "sourceHandle": "{\u0153dataType\u0153: \u0153Agent\u0153, \u0153id\u0153: \u0153Agent-qi641\u0153, \u0153name\u0153: \u0153response\u0153, \u0153output_types\u0153: [\u0153Message\u0153]}",
-    "targetHandle": "{\u0153fieldName\u0153: \u0153input_value\u0153, \u0153id\u0153: \u0153ChatOutput-XQoxS\u0153, \u0153inputTypes\u0153: [\u0153Data\u0153, \u0153JSON\u0153, \u0153DataFrame\u0153, \u0153Table\u0153, \u0153Message\u0153], \u0153type\u0153: \u0153other\u0153}",
+    "id": "reactflow__edge-Agent-SkOEj{\u0153dataType\u0153:\u0153Agent\u0153,\u0153id\u0153:\u0153Agent-SkOEj\u0153,\u0153name\u0153:\u0153response\u0153,\u0153output_types\u0153:[\u0153Message\u0153]}-ChatOutput-kE0e8{\u0153fieldName\u0153:\u0153input_value\u0153,\u0153id\u0153:\u0153ChatOutput-kE0e8\u0153,\u0153inputTypes\u0153:[\u0153Data\u0153,\u0153JSON\u0153,\u0153DataFrame\u0153,\u0153Table\u0153,\u0153Message\u0153],\u0153type\u0153:\u0153other\u0153}",
+    "source": "Agent-SkOEj",
+    "target": "ChatOutput-kE0e8",
+    "sourceHandle": "{\u0153dataType\u0153: \u0153Agent\u0153, \u0153id\u0153: \u0153Agent-SkOEj\u0153, \u0153name\u0153: \u0153response\u0153, \u0153output_types\u0153: [\u0153Message\u0153]}",
+    "targetHandle": "{\u0153fieldName\u0153: \u0153input_value\u0153, \u0153id\u0153: \u0153ChatOutput-kE0e8\u0153, \u0153inputTypes\u0153: [\u0153Data\u0153, \u0153JSON\u0153, \u0153DataFrame\u0153, \u0153Table\u0153, \u0153Message\u0153], \u0153type\u0153: \u0153other\u0153}",
     "data": {
      "sourceHandle": {
       "dataType": "Agent",
-      "id": "Agent-qi641",
+      "id": "Agent-SkOEj",
       "name": "response",
       "output_types": [
        "Message"
@@ -2883,7 +2883,7 @@
      },
      "targetHandle": {
       "fieldName": "input_value",
-      "id": "ChatOutput-XQoxS",
+      "id": "ChatOutput-kE0e8",
       "inputTypes": [
        "Data",
        "JSON",
@@ -2899,15 +2899,15 @@
     "selected": false
    },
    {
-    "id": "reactflow__edge-SlackSearchComponent-xKbQN{\u0153dataType\u0153:\u0153SlackSearchComponent\u0153,\u0153id\u0153:\u0153SlackSearchComponent-xKbQN\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-qi641{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-qi641\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
-    "source": "SlackSearchComponent-xKbQN",
-    "target": "Agent-qi641",
-    "sourceHandle": "{\u0153dataType\u0153: \u0153SlackSearchComponent\u0153, \u0153id\u0153: \u0153SlackSearchComponent-xKbQN\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
-    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-qi641\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
+    "id": "reactflow__edge-SlackSearchComponent-sbBat{\u0153dataType\u0153:\u0153SlackSearchComponent\u0153,\u0153id\u0153:\u0153SlackSearchComponent-sbBat\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-SkOEj{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-SkOEj\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
+    "source": "SlackSearchComponent-sbBat",
+    "target": "Agent-SkOEj",
+    "sourceHandle": "{\u0153dataType\u0153: \u0153SlackSearchComponent\u0153, \u0153id\u0153: \u0153SlackSearchComponent-sbBat\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
+    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-SkOEj\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
     "data": {
      "sourceHandle": {
       "dataType": "SlackSearchComponent",
-      "id": "SlackSearchComponent-xKbQN",
+      "id": "SlackSearchComponent-sbBat",
       "name": "component_as_tool",
       "output_types": [
        "Tool"
@@ -2915,7 +2915,7 @@
      },
      "targetHandle": {
       "fieldName": "tools",
-      "id": "Agent-qi641",
+      "id": "Agent-SkOEj",
       "inputTypes": [
        "Tool"
       ],
@@ -2927,15 +2927,15 @@
     "selected": false
    },
    {
-    "id": "reactflow__edge-SlackReadThreadComponent-v3a5E{\u0153dataType\u0153:\u0153SlackReadThreadComponent\u0153,\u0153id\u0153:\u0153SlackReadThreadComponent-v3a5E\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-qi641{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-qi641\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
-    "source": "SlackReadThreadComponent-v3a5E",
-    "target": "Agent-qi641",
-    "sourceHandle": "{\u0153dataType\u0153: \u0153SlackReadThreadComponent\u0153, \u0153id\u0153: \u0153SlackReadThreadComponent-v3a5E\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
-    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-qi641\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
+    "id": "reactflow__edge-SlackReadThreadComponent-HUFEK{\u0153dataType\u0153:\u0153SlackReadThreadComponent\u0153,\u0153id\u0153:\u0153SlackReadThreadComponent-HUFEK\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-SkOEj{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-SkOEj\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
+    "source": "SlackReadThreadComponent-HUFEK",
+    "target": "Agent-SkOEj",
+    "sourceHandle": "{\u0153dataType\u0153: \u0153SlackReadThreadComponent\u0153, \u0153id\u0153: \u0153SlackReadThreadComponent-HUFEK\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
+    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-SkOEj\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
     "data": {
      "sourceHandle": {
       "dataType": "SlackReadThreadComponent",
-      "id": "SlackReadThreadComponent-v3a5E",
+      "id": "SlackReadThreadComponent-HUFEK",
       "name": "component_as_tool",
       "output_types": [
        "Tool"
@@ -2943,7 +2943,7 @@
      },
      "targetHandle": {
       "fieldName": "tools",
-      "id": "Agent-qi641",
+      "id": "Agent-SkOEj",
       "inputTypes": [
        "Tool"
       ],
@@ -2955,15 +2955,15 @@
     "selected": false
    },
    {
-    "id": "reactflow__edge-JiraSearchIssuesComponent-6Bwye{\u0153dataType\u0153:\u0153JiraSearchIssuesComponent\u0153,\u0153id\u0153:\u0153JiraSearchIssuesComponent-6Bwye\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-qi641{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-qi641\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
-    "source": "JiraSearchIssuesComponent-6Bwye",
-    "target": "Agent-qi641",
-    "sourceHandle": "{\u0153dataType\u0153: \u0153JiraSearchIssuesComponent\u0153, \u0153id\u0153: \u0153JiraSearchIssuesComponent-6Bwye\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
-    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-qi641\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
+    "id": "reactflow__edge-JiraSearchIssuesComponent-ooWdQ{\u0153dataType\u0153:\u0153JiraSearchIssuesComponent\u0153,\u0153id\u0153:\u0153JiraSearchIssuesComponent-ooWdQ\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-SkOEj{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-SkOEj\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
+    "source": "JiraSearchIssuesComponent-ooWdQ",
+    "target": "Agent-SkOEj",
+    "sourceHandle": "{\u0153dataType\u0153: \u0153JiraSearchIssuesComponent\u0153, \u0153id\u0153: \u0153JiraSearchIssuesComponent-ooWdQ\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
+    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-SkOEj\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
     "data": {
      "sourceHandle": {
       "dataType": "JiraSearchIssuesComponent",
-      "id": "JiraSearchIssuesComponent-6Bwye",
+      "id": "JiraSearchIssuesComponent-ooWdQ",
       "name": "component_as_tool",
       "output_types": [
        "Tool"
@@ -2971,7 +2971,7 @@
      },
      "targetHandle": {
       "fieldName": "tools",
-      "id": "Agent-qi641",
+      "id": "Agent-SkOEj",
       "inputTypes": [
        "Tool"
       ],
@@ -2983,15 +2983,15 @@
     "selected": false
    },
    {
-    "id": "reactflow__edge-JiraReadIssueComponent-PgPEs{\u0153dataType\u0153:\u0153JiraReadIssueComponent\u0153,\u0153id\u0153:\u0153JiraReadIssueComponent-PgPEs\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-qi641{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-qi641\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
-    "source": "JiraReadIssueComponent-PgPEs",
-    "target": "Agent-qi641",
-    "sourceHandle": "{\u0153dataType\u0153: \u0153JiraReadIssueComponent\u0153, \u0153id\u0153: \u0153JiraReadIssueComponent-PgPEs\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
-    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-qi641\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
+    "id": "reactflow__edge-JiraReadIssueComponent-CmS0m{\u0153dataType\u0153:\u0153JiraReadIssueComponent\u0153,\u0153id\u0153:\u0153JiraReadIssueComponent-CmS0m\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-SkOEj{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-SkOEj\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
+    "source": "JiraReadIssueComponent-CmS0m",
+    "target": "Agent-SkOEj",
+    "sourceHandle": "{\u0153dataType\u0153: \u0153JiraReadIssueComponent\u0153, \u0153id\u0153: \u0153JiraReadIssueComponent-CmS0m\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
+    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-SkOEj\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
     "data": {
      "sourceHandle": {
       "dataType": "JiraReadIssueComponent",
-      "id": "JiraReadIssueComponent-PgPEs",
+      "id": "JiraReadIssueComponent-CmS0m",
       "name": "component_as_tool",
       "output_types": [
        "Tool"
@@ -2999,7 +2999,7 @@
      },
      "targetHandle": {
       "fieldName": "tools",
-      "id": "Agent-qi641",
+      "id": "Agent-SkOEj",
       "inputTypes": [
        "Tool"
       ],
@@ -3011,15 +3011,15 @@
     "selected": false
    },
    {
-    "id": "reactflow__edge-GoogleDocsList-PEdg0{\u0153dataType\u0153:\u0153GoogleDocsList\u0153,\u0153id\u0153:\u0153GoogleDocsList-PEdg0\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-qi641{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-qi641\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
-    "source": "GoogleDocsList-PEdg0",
-    "target": "Agent-qi641",
-    "sourceHandle": "{\u0153dataType\u0153: \u0153GoogleDocsList\u0153, \u0153id\u0153: \u0153GoogleDocsList-PEdg0\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
-    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-qi641\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
+    "id": "reactflow__edge-GoogleDocsList-cbqDv{\u0153dataType\u0153:\u0153GoogleDocsList\u0153,\u0153id\u0153:\u0153GoogleDocsList-cbqDv\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-SkOEj{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-SkOEj\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
+    "source": "GoogleDocsList-cbqDv",
+    "target": "Agent-SkOEj",
+    "sourceHandle": "{\u0153dataType\u0153: \u0153GoogleDocsList\u0153, \u0153id\u0153: \u0153GoogleDocsList-cbqDv\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
+    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-SkOEj\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
     "data": {
      "sourceHandle": {
       "dataType": "GoogleDocsList",
-      "id": "GoogleDocsList-PEdg0",
+      "id": "GoogleDocsList-cbqDv",
       "name": "component_as_tool",
       "output_types": [
        "Tool"
@@ -3027,7 +3027,7 @@
      },
      "targetHandle": {
       "fieldName": "tools",
-      "id": "Agent-qi641",
+      "id": "Agent-SkOEj",
       "inputTypes": [
        "Tool"
       ],
@@ -3039,15 +3039,15 @@
     "selected": false
    },
    {
-    "id": "reactflow__edge-GoogleDocsRead-dRcQv{\u0153dataType\u0153:\u0153GoogleDocsRead\u0153,\u0153id\u0153:\u0153GoogleDocsRead-dRcQv\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-qi641{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-qi641\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
-    "source": "GoogleDocsRead-dRcQv",
-    "target": "Agent-qi641",
-    "sourceHandle": "{\u0153dataType\u0153: \u0153GoogleDocsRead\u0153, \u0153id\u0153: \u0153GoogleDocsRead-dRcQv\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
-    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-qi641\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
+    "id": "reactflow__edge-GoogleDocsRead-JUgpA{\u0153dataType\u0153:\u0153GoogleDocsRead\u0153,\u0153id\u0153:\u0153GoogleDocsRead-JUgpA\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-SkOEj{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-SkOEj\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
+    "source": "GoogleDocsRead-JUgpA",
+    "target": "Agent-SkOEj",
+    "sourceHandle": "{\u0153dataType\u0153: \u0153GoogleDocsRead\u0153, \u0153id\u0153: \u0153GoogleDocsRead-JUgpA\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
+    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-SkOEj\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
     "data": {
      "sourceHandle": {
       "dataType": "GoogleDocsRead",
-      "id": "GoogleDocsRead-dRcQv",
+      "id": "GoogleDocsRead-JUgpA",
       "name": "component_as_tool",
       "output_types": [
        "Tool"
@@ -3055,7 +3055,7 @@
      },
      "targetHandle": {
       "fieldName": "tools",
-      "id": "Agent-qi641",
+      "id": "Agent-SkOEj",
       "inputTypes": [
        "Tool"
       ],

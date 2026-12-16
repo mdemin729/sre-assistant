@@ -90,6 +90,23 @@ def tool_node(category: str, class_name: str, x: int, y: int, connection: str | 
     }
 
 
+def plain_node(category: str, key_part: str, x: int, y: int, values: dict | None = None) -> dict:
+    """A catalogue node as it is dragged onto the canvas, with some field values set."""
+    key = next(k for k in CATALOGUE[category] if key_part in k)
+    spec = copy.deepcopy(CATALOGUE[category][key])
+    for field, value in (values or {}).items():
+        spec["template"][field]["value"] = value
+    kind = spec.get("name") or key
+    node_id = new_id(kind)
+    return {
+        "id": node_id,
+        "type": "genericNode",
+        "position": {"x": x, "y": y},
+        "data": {"id": node_id, "type": kind, "showNode": True, "node": spec},
+        "measured": {"width": 320, "height": 300},
+    }
+
+
 def handle(value: dict, compact: bool) -> str:
     text = json.dumps(value, separators=(",", ":")) if compact else json.dumps(value)
     return text.replace('"', "œ")  # Langflow's own encoding of handles
@@ -131,6 +148,57 @@ def agent_flow(name: str, endpoint: str, description: str, instruction: str, too
         "description": description,
         "endpoint_name": endpoint,
         "data": {"nodes": [chat_in, *tool_nodes, agent, chat_out], "edges": edges, "viewport": {"x": 40, "y": 40, "zoom": 0.6}},
+        "is_component": False,
+    }
+
+
+def slack_bot_flow() -> dict:
+    """Slack message -> agent -> reply in the same thread.
+
+    The trigger node has two outputs; the "Event" one carries the channel and the thread
+    of the message, which the agent needs in order to answer in the right place, so the
+    whole event is turned into text (Parser in Stringify mode) and given to the agent.
+    The reply is not the flow's output: the agent posts it with a tool.
+    """
+    trigger = plain_node("slack", "SlackOnMessageTrigger", 0, 300, {"connection": "slack/socket"})
+    parser = plain_node("processing", "ParserComponent", 420, 420, {"mode": "Stringify"})
+    agent, chat_out = base_node("Agent"), base_node("ChatOutput")
+    agent["position"], chat_out["position"] = {"x": 1300, "y": 250}, {"x": 1800, "y": 400}
+    template = agent["data"]["node"]["template"]
+    template["system_prompt"]["value"] = (
+        "You are the team's assistant inside Slack. Your input is one Slack event as JSON; its `payload` holds "
+        "`text` (what the person wrote), `channel_id`, `channel_type`, `ts` and `thread_ts`.\n"
+        "1. Work out the answer to `text`. Use the tools when the question is about data: BigQuery for the shop "
+        "dataset `bigquery-public-data.thelook_ecommerce` (describe tables before writing SQL), GitHub for "
+        "repositories, the recall tool for the team's saved preferences.\n"
+        "2. Post the answer with the Slack post-message tool, exactly once: `channel` = `channel_id`; "
+        "`thread_ts` = the event's `thread_ts` if it has one, otherwise its `ts`; when `channel_type` is `im` "
+        "leave `thread_ts` empty. `text` = your answer in Slack formatting (*bold*, no tables, short).\n"
+        "Never post more than one message and never post anywhere else. If a tool fails, say so in the reply.\n"
+        "3. Finish with one line saying what you posted."
+    )
+    for option in template["model"]["value"] + (template["model"].get("options") or []):
+        option["name"] = MODEL
+    tools = [
+        tool_node("slack", "SlackPostAsAppComponent", 860, 0, "slack/bot"),
+        tool_node(*RECALL, 860, 360),
+        tool_node(*BQ_DESCRIBE, 860, 700),
+        tool_node(*BQ, 860, 1040),
+        tool_node(*GH_LIST, 860, 1380),
+        tool_node(*GH_READ, 860, 1720),
+    ]
+    edges = [
+        edge(trigger, "trigger_event", ["JSON"], parser, "input_data", ["DataFrame", "Table", "Data", "JSON"], "other"),
+        edge(parser, "parsed_text", ["Message"], agent, "input_value", ["Message"], "str"),
+        edge(agent, "response", ["Message"], chat_out, "input_value", ["Data", "JSON", "DataFrame", "Table", "Message"], "other"),
+    ] + [edge(t, "component_as_tool", ["Tool"], agent, "tools", ["Tool"], "other") for t in tools]
+    return {
+        "name": "Slack bot (answers in Slack)",
+        "description": "Runs when someone writes to the Slack app or mentions it, and replies in the same thread. "
+        "Needs Langflow connections slack/socket (app-level token) and slack/bot (bot token), the trigger "
+        "switched on, and the listener process.",
+        "endpoint_name": "slack-bot",
+        "data": {"nodes": [trigger, parser, *tools, agent, chat_out], "edges": edges, "viewport": {"x": 40, "y": 40, "zoom": 0.5}},
         "is_component": False,
     }
 
@@ -222,6 +290,7 @@ FLOWS = [
         ],
     ),
 ]
+FLOWS.append(slack_bot_flow())
 
 if __name__ == "__main__":
     out = ROOT / "flows"

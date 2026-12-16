@@ -86,6 +86,10 @@ services:
       MEMORY_BANK: ${MEMORY_BANK:-}
       # Jira: Langflow binds its Jira connection to exactly one site (an id, not a secret).
       LANGFLOW_JIRA_CLOUD_ID: ${LANGFLOW_JIRA_CLOUD_ID:-}
+      # Triggers (Slack Socket Mode, schedules): the API starts `langflow listeners` as a
+      # child process, which holds the outbound socket to Slack and records events;
+      # the API then runs the flow. Default is off.
+      LANGFLOW_LISTENERS_MODE: subprocess
       # Service telemetry (flow runs, HTTP, SQL) -> collector -> Cloud Trace.
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel:4318
       OTEL_SERVICE_NAME: langflow

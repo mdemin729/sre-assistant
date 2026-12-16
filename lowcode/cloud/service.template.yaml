@@ -32,6 +32,10 @@ spec:
         # leave the running instance with the old value.
         lowcode/deployed-at: "${DEPLOYED_AT}"
         run.googleapis.com/startup-cpu-boost: "true"
+        # "true": CPU only while a request is handled (scale-to-zero mode). "false":
+        # instance-based billing, CPU always available, needed by the trigger listener,
+        # which keeps an outbound socket to Slack between requests (ALWAYS_ON=1).
+        run.googleapis.com/cpu-throttling: "${CPU_THROTTLING}"
         run.googleapis.com/cloudsql-instances: ${SQL_CONNECTION}
         # No start ordering between the containers: LiteLLM alone needs about 90 s to
         # boot, and Langflow (the slowest) only needs it at the first model call. Started
@@ -47,8 +51,8 @@ spec:
             - containerPort: 7860
           resources:
             limits:
-              cpu: "4"
-              memory: 4Gi
+              cpu: "${LANGFLOW_CPU}"
+              memory: ${LANGFLOW_MEMORY}
           startupProbe:
             httpGet:
               path: /health
@@ -83,6 +87,9 @@ spec:
             - {name: LANGFLOW_LOG_LEVEL, value: INFO}
             - {name: GOOGLE_CLOUD_PROJECT, value: "${PROJECT}"}
             - {name: MEMORY_BANK, value: "${MEMORY_BANK}"}
+            # "subprocess": the API starts `langflow listeners`, which holds the Socket Mode
+            # connection to Slack for trigger flows. "off" in scale-to-zero mode.
+            - {name: LANGFLOW_LISTENERS_MODE, value: "${LISTENERS_MODE}"}
             - {name: LANGFLOW_JIRA_CLOUD_ID, value: "${LANGFLOW_JIRA_CLOUD_ID}"}
             - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://localhost:4318"}
             - {name: OTEL_SERVICE_NAME, value: langflow}
@@ -107,8 +114,8 @@ spec:
           image: ${IMAGES}/litellm:${TAG}
           resources:
             limits:
-              cpu: "1"
-              memory: 1536Mi
+              cpu: "${LITELLM_CPU}"
+              memory: ${LITELLM_MEMORY}
           startupProbe:
             httpGet:
               path: /health/liveliness
@@ -124,7 +131,7 @@ spec:
           image: ${IMAGES}/otel:${TAG}
           resources:
             limits:
-              cpu: "0.5"
+              cpu: "${OTEL_CPU}"
               memory: 256Mi
           startupProbe:
             httpGet:

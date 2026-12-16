@@ -6,7 +6,7 @@
   "nodes": [
    {
     "data": {
-     "id": "ChatInput-tKte9",
+     "id": "ChatInput-tdsmg",
      "node": {
       "base_classes": [
        "Message"
@@ -272,7 +272,7 @@
      "type": "ChatInput"
     },
     "dragging": false,
-    "id": "ChatInput-tKte9",
+    "id": "ChatInput-tdsmg",
     "position": {
      "x": 0,
      "y": 300
@@ -284,14 +284,14 @@
     }
    },
    {
-    "id": "GitHubListFiles-qPXFd",
+    "id": "GitHubListFiles-5pwYb",
     "type": "genericNode",
     "position": {
      "x": 400,
      "y": 40
     },
     "data": {
-     "id": "GitHubListFiles-qPXFd",
+     "id": "GitHubListFiles-5pwYb",
      "type": "GitHubListFiles",
      "showNode": true,
      "node": {
@@ -554,14 +554,14 @@
     }
    },
    {
-    "id": "GitHubReadFile-nUuIa",
+    "id": "GitHubReadFile-i4DzN",
     "type": "genericNode",
     "position": {
      "x": 400,
      "y": 420
     },
     "data": {
-     "id": "GitHubReadFile-nUuIa",
+     "id": "GitHubReadFile-i4DzN",
      "type": "GitHubReadFile",
      "showNode": true,
      "node": {
@@ -824,7 +824,7 @@
    },
    {
     "data": {
-     "id": "Agent-iRGc9",
+     "id": "Agent-We2ys",
      "node": {
       "base_classes": [
        "Message"
@@ -1466,7 +1466,7 @@
      "type": "Agent"
     },
     "dragging": false,
-    "id": "Agent-iRGc9",
+    "id": "Agent-We2ys",
     "position": {
      "x": 900,
      "y": 150
@@ -1479,7 +1479,7 @@
    },
    {
     "data": {
-     "id": "ChatOutput-q2mRj",
+     "id": "ChatOutput-JL8uN",
      "node": {
       "base_classes": [
        "Message"
@@ -1751,7 +1751,7 @@
      "type": "ChatOutput"
     },
     "dragging": false,
-    "id": "ChatOutput-q2mRj",
+    "id": "ChatOutput-JL8uN",
     "position": {
      "x": 1400,
      "y": 300
@@ -1765,15 +1765,15 @@
   ],
   "edges": [
    {
-    "id": "reactflow__edge-ChatInput-tKte9{\u0153dataType\u0153:\u0153ChatInput\u0153,\u0153id\u0153:\u0153ChatInput-tKte9\u0153,\u0153name\u0153:\u0153message\u0153,\u0153output_types\u0153:[\u0153Message\u0153]}-Agent-iRGc9{\u0153fieldName\u0153:\u0153input_value\u0153,\u0153id\u0153:\u0153Agent-iRGc9\u0153,\u0153inputTypes\u0153:[\u0153Message\u0153],\u0153type\u0153:\u0153str\u0153}",
-    "source": "ChatInput-tKte9",
-    "target": "Agent-iRGc9",
-    "sourceHandle": "{\u0153dataType\u0153: \u0153ChatInput\u0153, \u0153id\u0153: \u0153ChatInput-tKte9\u0153, \u0153name\u0153: \u0153message\u0153, \u0153output_types\u0153: [\u0153Message\u0153]}",
-    "targetHandle": "{\u0153fieldName\u0153: \u0153input_value\u0153, \u0153id\u0153: \u0153Agent-iRGc9\u0153, \u0153inputTypes\u0153: [\u0153Message\u0153], \u0153type\u0153: \u0153str\u0153}",
+    "id": "reactflow__edge-ChatInput-tdsmg{\u0153dataType\u0153:\u0153ChatInput\u0153,\u0153id\u0153:\u0153ChatInput-tdsmg\u0153,\u0153name\u0153:\u0153message\u0153,\u0153output_types\u0153:[\u0153Message\u0153]}-Agent-We2ys{\u0153fieldName\u0153:\u0153input_value\u0153,\u0153id\u0153:\u0153Agent-We2ys\u0153,\u0153inputTypes\u0153:[\u0153Message\u0153],\u0153type\u0153:\u0153str\u0153}",
+    "source": "ChatInput-tdsmg",
+    "target": "Agent-We2ys",
+    "sourceHandle": "{\u0153dataType\u0153: \u0153ChatInput\u0153, \u0153id\u0153: \u0153ChatInput-tdsmg\u0153, \u0153name\u0153: \u0153message\u0153, \u0153output_types\u0153: [\u0153Message\u0153]}",
+    "targetHandle": "{\u0153fieldName\u0153: \u0153input_value\u0153, \u0153id\u0153: \u0153Agent-We2ys\u0153, \u0153inputTypes\u0153: [\u0153Message\u0153], \u0153type\u0153: \u0153str\u0153}",
     "data": {
      "sourceHandle": {
       "dataType": "ChatInput",
-      "id": "ChatInput-tKte9",
+      "id": "ChatInput-tdsmg",
       "name": "message",
       "output_types": [
        "Message"
@@ -1781,7 +1781,7 @@
      },
      "targetHandle": {
       "fieldName": "input_value",
-      "id": "Agent-iRGc9",
+      "id": "Agent-We2ys",
       "inputTypes": [
        "Message"
       ],
@@ -1793,15 +1793,15 @@
     "selected": false
    },
    {
-    "id": "reactflow__edge-Agent-iRGc9{\u0153dataType\u0153:\u0153Agent\u0153,\u0153id\u0153:\u0153Agent-iRGc9\u0153,\u0153name\u0153:\u0153response\u0153,\u0153output_types\u0153:[\u0153Message\u0153]}-ChatOutput-q2mRj{\u0153fieldName\u0153:\u0153input_value\u0153,\u0153id\u0153:\u0153ChatOutput-q2mRj\u0153,\u0153inputTypes\u0153:[\u0153Data\u0153,\u0153JSON\u0153,\u0153DataFrame\u0153,\u0153Table\u0153,\u0153Message\u0153],\u0153type\u0153:\u0153other\u0153}",
-    "source": "Agent-iRGc9",
-    "target": "ChatOutput-q2mRj",
-    "sourceHandle": "{\u0153dataType\u0153: \u0153Agent\u0153, \u0153id\u0153: \u0153Agent-iRGc9\u0153, \u0153name\u0153: \u0153response\u0153, \u0153output_types\u0153: [\u0153Message\u0153]}",
-    "targetHandle": "{\u0153fieldName\u0153: \u0153input_value\u0153, \u0153id\u0153: \u0153ChatOutput-q2mRj\u0153, \u0153inputTypes\u0153: [\u0153Data\u0153, \u0153JSON\u0153, \u0153DataFrame\u0153, \u0153Table\u0153, \u0153Message\u0153], \u0153type\u0153: \u0153other\u0153}",
+    "id": "reactflow__edge-Agent-We2ys{\u0153dataType\u0153:\u0153Agent\u0153,\u0153id\u0153:\u0153Agent-We2ys\u0153,\u0153name\u0153:\u0153response\u0153,\u0153output_types\u0153:[\u0153Message\u0153]}-ChatOutput-JL8uN{\u0153fieldName\u0153:\u0153input_value\u0153,\u0153id\u0153:\u0153ChatOutput-JL8uN\u0153,\u0153inputTypes\u0153:[\u0153Data\u0153,\u0153JSON\u0153,\u0153DataFrame\u0153,\u0153Table\u0153,\u0153Message\u0153],\u0153type\u0153:\u0153other\u0153}",
+    "source": "Agent-We2ys",
+    "target": "ChatOutput-JL8uN",
+    "sourceHandle": "{\u0153dataType\u0153: \u0153Agent\u0153, \u0153id\u0153: \u0153Agent-We2ys\u0153, \u0153name\u0153: \u0153response\u0153, \u0153output_types\u0153: [\u0153Message\u0153]}",
+    "targetHandle": "{\u0153fieldName\u0153: \u0153input_value\u0153, \u0153id\u0153: \u0153ChatOutput-JL8uN\u0153, \u0153inputTypes\u0153: [\u0153Data\u0153, \u0153JSON\u0153, \u0153DataFrame\u0153, \u0153Table\u0153, \u0153Message\u0153], \u0153type\u0153: \u0153other\u0153}",
     "data": {
      "sourceHandle": {
       "dataType": "Agent",
-      "id": "Agent-iRGc9",
+      "id": "Agent-We2ys",
       "name": "response",
       "output_types": [
        "Message"
@@ -1809,7 +1809,7 @@
      },
      "targetHandle": {
       "fieldName": "input_value",
-      "id": "ChatOutput-q2mRj",
+      "id": "ChatOutput-JL8uN",
       "inputTypes": [
        "Data",
        "JSON",
@@ -1825,15 +1825,15 @@
     "selected": false
    },
    {
-    "id": "reactflow__edge-GitHubListFiles-qPXFd{\u0153dataType\u0153:\u0153GitHubListFiles\u0153,\u0153id\u0153:\u0153GitHubListFiles-qPXFd\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-iRGc9{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-iRGc9\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
-    "source": "GitHubListFiles-qPXFd",
-    "target": "Agent-iRGc9",
-    "sourceHandle": "{\u0153dataType\u0153: \u0153GitHubListFiles\u0153, \u0153id\u0153: \u0153GitHubListFiles-qPXFd\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
-    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-iRGc9\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
+    "id": "reactflow__edge-GitHubListFiles-5pwYb{\u0153dataType\u0153:\u0153GitHubListFiles\u0153,\u0153id\u0153:\u0153GitHubListFiles-5pwYb\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-We2ys{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-We2ys\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
+    "source": "GitHubListFiles-5pwYb",
+    "target": "Agent-We2ys",
+    "sourceHandle": "{\u0153dataType\u0153: \u0153GitHubListFiles\u0153, \u0153id\u0153: \u0153GitHubListFiles-5pwYb\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
+    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-We2ys\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
     "data": {
      "sourceHandle": {
       "dataType": "GitHubListFiles",
-      "id": "GitHubListFiles-qPXFd",
+      "id": "GitHubListFiles-5pwYb",
       "name": "component_as_tool",
       "output_types": [
        "Tool"
@@ -1841,7 +1841,7 @@
      },
      "targetHandle": {
       "fieldName": "tools",
-      "id": "Agent-iRGc9",
+      "id": "Agent-We2ys",
       "inputTypes": [
        "Tool"
       ],
@@ -1853,15 +1853,15 @@
     "selected": false
    },
    {
-    "id": "reactflow__edge-GitHubReadFile-nUuIa{\u0153dataType\u0153:\u0153GitHubReadFile\u0153,\u0153id\u0153:\u0153GitHubReadFile-nUuIa\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-iRGc9{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-iRGc9\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
-    "source": "GitHubReadFile-nUuIa",
-    "target": "Agent-iRGc9",
-    "sourceHandle": "{\u0153dataType\u0153: \u0153GitHubReadFile\u0153, \u0153id\u0153: \u0153GitHubReadFile-nUuIa\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
-    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-iRGc9\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
+    "id": "reactflow__edge-GitHubReadFile-i4DzN{\u0153dataType\u0153:\u0153GitHubReadFile\u0153,\u0153id\u0153:\u0153GitHubReadFile-i4DzN\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-We2ys{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-We2ys\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
+    "source": "GitHubReadFile-i4DzN",
+    "target": "Agent-We2ys",
+    "sourceHandle": "{\u0153dataType\u0153: \u0153GitHubReadFile\u0153, \u0153id\u0153: \u0153GitHubReadFile-i4DzN\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
+    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-We2ys\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
     "data": {
      "sourceHandle": {
       "dataType": "GitHubReadFile",
-      "id": "GitHubReadFile-nUuIa",
+      "id": "GitHubReadFile-i4DzN",
       "name": "component_as_tool",
       "output_types": [
        "Tool"
@@ -1869,7 +1869,7 @@
      },
      "targetHandle": {
       "fieldName": "tools",
-      "id": "Agent-iRGc9",
+      "id": "Agent-We2ys",
       "inputTypes": [
        "Tool"
       ],
