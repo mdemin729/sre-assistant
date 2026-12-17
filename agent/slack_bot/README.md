@@ -3,10 +3,23 @@
 A Slack app answers questions in Slack with an ADK agent: about the team's git
 repositories (the knowledge base) and with numbers from BigQuery.
 
-```
-Slack ◄── outbound WebSocket (Socket Mode) ── slack_bot ── runs ──► slack_assistant (coordinator)
-                                                                      ├─ repo_assistant  git repositories
-                                                                      └─ data_analyst    BigQuery
+```mermaid
+flowchart LR
+    slack["Slack"]
+    bot["slack_bot<br/>(bot process)"]
+    coordinator["slack_assistant<br/>(coordinator agent)"]
+    repo["repo_assistant"]
+    analyst["data_analyst"]
+    git[("git repositories")]
+    bq[("BigQuery")]
+
+    bot -- "outbound WebSocket<br/>(Socket Mode)" --> slack
+    slack -. "events" .-> bot
+    bot -- "runs" --> coordinator
+    coordinator -- "calls as a tool" --> repo
+    coordinator -- "calls as a tool" --> analyst
+    repo -- "clones, searches, reads" --> git
+    analyst -- "SELECT queries" --> bq
 ```
 
 - `agent/slack_bot/` is the process that talks to Slack: `slack.py` (Socket Mode and
