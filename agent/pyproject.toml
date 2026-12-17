@@ -11,6 +11,8 @@ dependencies = [
     "google-cloud-agentplatform>=2.2",
     # BigQuery client, needed by ADK's built-in BigQuery toolset (slack_assistant).
     "google-cloud-bigquery>=3",
+    # Secret Manager client, needed by ADK's SecretManagerClient (adk_components.Secret).
+    "google-cloud-secret-manager>=2",
 ]
 
 # This is an application, not a library: uv only manages the virtualenv, nothing is built.

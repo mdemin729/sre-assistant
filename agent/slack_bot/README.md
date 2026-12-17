@@ -22,12 +22,19 @@ flowchart LR
     analyst -- "SELECT queries" --> bq
 ```
 
-- `agent/slack_bot/` is the process that talks to Slack: `slack.py` (Socket Mode and
-  Web API over httpx and websockets, no Slack SDK), `secrets.py` (tokens),
-  `__main__.py` (which messages to answer, sessions, running the agent).
-- `agent/slack_assistant/` is the agent: a coordinator that calls two specialists as
-  tools (`AgentTool`). It knows nothing about Slack and can be tried in `adk web`.
-- `agent/repo_assistant/` is the repository assistant, reused as it is.
+Everything is assembled from the component library in
+[`agent/adk_components`](../adk_components/README.md):
+
+- `agent/slack_bot/__main__.py` is the whole process: the `SlackBot` component, given
+  the agent and the names of the two token secrets. The component
+  (`adk_components/slack/`) talks to Slack over httpx and websockets (Socket Mode and
+  Web API, no Slack SDK) and decides which messages to answer, keeps sessions and runs
+  the agent.
+- `agent/slack_assistant/` is the agent: the `coordinator` component over two
+  specialists that it calls as tools (`AgentTool`). It knows nothing about Slack and
+  can be tried in `adk web`.
+- `repo_assistant` is the `repository_expert` component over the repositories of
+  `agent/repo_assistant/repos.json`.
 - `data_analyst` uses ADK's built-in BigQuery toolset, read-only, 2 GB scan cap per
   query, dataset `bigquery-public-data.thelook_ecommerce` (override: `BIGQUERY_DATASET`).
 
@@ -57,8 +64,8 @@ Stored in Secret Manager only (`slack-bot-app-token`, `slack-bot-bot-token`):
 bash scripts/50-slack-bot-secrets.sh     # asks for both tokens, input is not echoed
 ```
 
-Locally the bot reads them with your gcloud login; in Cloud Run they become the
-environment variables `SLACK_APP_TOKEN` and `SLACK_BOT_TOKEN`.
+The bot reads them itself at start, by name (`Secret("slack-bot-app-token")` in
+`__main__.py`): with your gcloud login locally, with its service account in Cloud Run.
 
 ## Run locally
 

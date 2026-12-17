@@ -8,14 +8,19 @@ Stages 1 and 2 of the plan below: it runs locally and reads public and private r
 
 ## How it works
 
-- `repos.json` lists the repositories: `name`, `url` (HTTPS), optional `ref` (branch or
-  tag) and `description` (the agent uses it to choose a repository).
-- `repo_store.py` clones a repository on first use into `agent/.repo-cache/<name>`
-  (shallow, `--recurse-submodules --shallow-submodules`) and reuses the clone on later
-  runs and across restarts.
-- `repo_tools.py` holds the five tools the model calls: `list_repositories`,
-  `sync_repository` (download or update), `list_files`, `search_code` (`git grep
-  --recurse-submodules`) and `read_file`.
+The agent is a composition of two components of the library in
+[`agent/adk_components`](../adk_components/README.md); `agent.py` here is ten lines.
+
+- `repos.json` holds the settings of the `GitRepositoryToolset` component:
+  `repositories` (`name`, `url` over HTTPS, optional `ref` — branch or tag — and
+  `description`, which the agent uses to choose a repository) and `tokens`.
+- `adk_components/git/store.py` clones a repository on first use into
+  `agent/.repo-cache/<name>` (shallow, `--recurse-submodules --shallow-submodules`) and
+  reuses the clone on later runs and across restarts.
+- `adk_components/git/toolset.py` holds the five tools the model calls:
+  `list_repositories`, `sync_repository` (download or update), `list_files`,
+  `search_code` (`git grep --recurse-submodules`) and `read_file`.
+- `adk_components/git/agent.py` is the agent around them (`repository_expert`).
 - There is no index and no embeddings. The agent explores a repository the way a
   developer does and cites `repository/path:line`.
 
@@ -25,15 +30,20 @@ gitlab.com are rewritten to HTTPS; other protocols are refused.
 
 ## Private repositories
 
-A repository entry may carry `"token_env": "NAME"`: the name of an environment variable
-that holds a read-only access token (GitLab: a personal, group or project access token
-with the `read_repository` scope; GitHub: a fine-grained token with read access to
-contents). The token itself is never written to `repos.json`, to the git configuration
-or into the clone: git asks for it through a credential helper that prints the variable.
-One token serves every repository and submodule on the same host.
+`tokens` in `repos.json` maps a host to the name of a secret in Secret Manager that
+holds a read-only access token (GitLab: a personal, group or project access token with
+the `read_repository` scope; GitHub: a fine-grained token with read access to contents):
 
-In Google Cloud the variable will come from Secret Manager (stage 3). Locally, set it in
-the shell that starts the agent.
+```json
+"tokens": {"gitlab.com": "gitlab-read-token", "github.com": "github-read-token"}
+```
+
+The value is read with Application Default Credentials when git needs it, locally and
+in the cloud alike. It is never written to `repos.json`, to the git configuration or
+into the clone: it is placed in the environment of the git child process, and git asks
+for it through a credential helper that prints that variable. One token serves every
+repository and submodule on the same host. For tests a token may instead come from an
+environment variable: `{"env": "GITLAB_READER_TOKEN"}`.
 
 ## Integration test with a local GitLab
 
@@ -43,6 +53,7 @@ the shell that starts the agent.
 bash agent/tests/gitlab/setup.sh        # first start: about 5 minutes, 1.4 GB image, ~4 GB RAM
 bash agent/tests/gitlab/test.sh         # store and tools, no model calls
 bash agent/tests/gitlab/test.sh --ask   # also asks the agent a question
+bash agent/tests/gitlab/test.sh --secret-manager   # token read from Secret Manager (a temporary secret)
 docker compose -p gitlab-test down -v   # remove the container and its data
 ```
 

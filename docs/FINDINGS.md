@@ -378,3 +378,34 @@ Where a git-backed agent can keep several gigabytes of clones:
 6. **git drops `-c key=value` settings when it clones a submodule** (found while
    building, not in the Google docs): the settings that must also hold for submodules
    are passed through `GIT_CONFIG_GLOBAL` and `GIT_ALLOW_PROTOCOL` instead.
+
+## Component library (docs and package read on 2026-12-17, google-adk 2.16.1)
+
+What ADK offers for reusable, configurable components, and where `agent/adk_components`
+had to add its own code:
+
+1. **`BaseToolset` is the unit of reuse** (adk.dev/tools-custom): an object with
+   constructor settings that goes into `tools=[...]`. The library's git component is one.
+2. **Slack: `google.adk.integrations.slack.SlackRunner` exists** (extra `google-adk[slack]`,
+   slack-bolt, Socket Mode only). Read in the source, not run: it answers every reply in
+   every thread it can see whether or not the app is mentioned, sends the model's text
+   parts as they come (Markdown unconverted), does not read thread history, and its doc
+   example takes the tokens from environment variables. The bot written in the previous
+   stage does those things, so the library keeps it. Worth re-checking in later releases.
+3. **Secret Manager: `SecretManagerClient().get_secret(resource_name)`** is a thin
+   client (needs `google-cloud-secret-manager`); there is no way to declare "this
+   setting comes from that secret". The library's `Secret` is that declaration and
+   calls this client.
+4. **Git repositories: only API-based MCP recipes** (GitHub's remote MCP server; GitLab's
+   needs Premium/Ultimate with Duo). Nothing clones a repository for local search.
+5. **Agent Config (YAML) can reference a custom toolset** by import path with free-form
+   `args`; ADK calls the class's `from_config`. Verified with
+   `agent/examples/yaml_assistant`. A plain `model: gemini-3.5-flash-lite` line failed
+   there while `model_code` pointing at a model object configured for the `global`
+   endpoint worked; the cause (most likely the region taken from
+   `GOOGLE_CLOUD_LOCATION`) was not examined further.
+6. **Catalogues exist only for deployed things** (Agent Registry, API Registry, Skill
+   Registry: all Preview) or whole samples (Agent Garden, agents-cli templates). None is
+   a library of in-code components, and the docs give no convention for packaging one.
+7. **`Runner(plugins=...)` is deprecated** in favour of `App(plugins=[...])`; the library
+   does not use plugins yet.

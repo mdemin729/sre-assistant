@@ -20,7 +20,7 @@ from collections.abc import Awaitable, Callable
 import httpx
 import websockets
 
-log = logging.getLogger("slack_bot")
+log = logging.getLogger("adk_components.slack")
 
 API = "https://slack.com/api/"
 

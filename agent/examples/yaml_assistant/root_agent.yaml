@@ -1,0 +1,24 @@
+# The same repository assistant, defined without Python: ADK's Agent Config (YAML).
+# A component from adk_components is referenced by its import path; `args` are the
+# settings that the Python constructor takes.
+#   cd agent && uv run adk web examples      (choose yaml_assistant)
+name: yaml_assistant
+# The model as configured by the library (global endpoint); a plain `model: <name>`
+# line would call the model in GOOGLE_CLOUD_LOCATION, where this one is not served.
+model_code:
+  name: adk_components.models.default_model
+description: Answers questions about the code of the configured git repositories.
+instruction: |
+  You answer questions about source code from the git repositories you have tools for.
+  Explore before answering: list_repositories, list_files, search_code, read_file.
+  Cite every claim as repository/path/to/file:line. You are strictly read-only.
+tools:
+  - name: adk_components.GitRepositoryToolset
+    args:
+      repositories:
+        - name: submodule-example
+          url: https://github.com/githubtraining/example-dependency.git
+          description: A tiny project with a JavaScript dependency as a git submodule (js/).
+      # Tokens by host, each the NAME of a secret in Secret Manager, e.g.:
+      # tokens:
+      #   gitlab.com: gitlab-read-token

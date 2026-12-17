@@ -45,7 +45,10 @@ gcloud projects add-iam-policy-binding "${PROJECT_ID}" --member="${MEMBER}" \
 # Run query jobs (billed to this project). The demo dataset itself is public.
 gcloud projects add-iam-policy-binding "${PROJECT_ID}" --member="${MEMBER}" \
   --role="roles/bigquery.jobUser" --condition=None --quiet >/dev/null
-# Read its own two secrets, and no others.
+# Read its own two secrets, and no others. The bot reads them itself at start, by the
+# names given in agent/slack_bot/__main__.py (adk_components.Secret), so nothing about
+# secrets is configured on the service. A flow that names more secrets (git tokens)
+# needs the same binding for each of them.
 for secret in slack-bot-app-token slack-bot-bot-token; do
   gcloud secrets add-iam-policy-binding "${secret}" --project="${PROJECT_ID}" --member="${MEMBER}" \
     --role="roles/secretmanager.secretAccessor" --quiet >/dev/null
@@ -61,7 +64,7 @@ gcloud run deploy "${SERVICE}" \
   --cpu=1 --memory=1Gi \
   --min-instances=1 --max-instances=1 --no-cpu-throttling \
   --set-env-vars="GOOGLE_GENAI_USE_ENTERPRISE=true,GOOGLE_CLOUD_PROJECT=${PROJECT_ID},GOOGLE_CLOUD_LOCATION=${REGION}" \
-  --set-secrets="SLACK_APP_TOKEN=slack-bot-app-token:latest,SLACK_BOT_TOKEN=slack-bot-bot-token:latest" \
+  --clear-secrets \
   --quiet
 
 echo ">> deployed. Logs: gcloud run services logs read ${SERVICE} --region ${REGION} --limit 30"

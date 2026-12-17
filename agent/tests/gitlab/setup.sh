@@ -66,6 +66,10 @@ if [[ -z "${USER_ID}" ]]; then
     -d email=agent-reader@example.com -d password="$(openssl rand -hex 16)" -d skip_confirmation=true | field id)
   create "${API}/groups/${GROUP_ID}/members" -d user_id=${USER_ID} -d access_level=20 > /dev/null   # 20 = Reporter
   echo ">> user agent-reader created (Reporter in demo)"
+  # A new user means a new GitLab (the volumes were removed): a token left in .env
+  # from the previous one is worthless.
+  GITLAB_READER_TOKEN=""
+  sed -i '/^GITLAB_READER_TOKEN=/d' .env
 fi
 
 if [[ -z "${GITLAB_READER_TOKEN:-}" ]]; then
