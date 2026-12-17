@@ -50,11 +50,25 @@ How to answer:
 - Answer in the language the user writes in.
 """
 
-root_agent = Agent(
-    name="repo_assistant",
-    model=MODEL,
-    description="Read-only assistant that answers questions about the code of configured git repositories.",
-    instruction=INSTRUCTION,
-    # Plain functions: ADK wraps each one into a FunctionTool automatically.
-    tools=[list_repositories, sync_repository, list_files, search_code, read_file],
-)
+
+def build_agent() -> Agent:
+    """Creates a new instance of the agent.
+
+    A function rather than a single object because an ADK agent can have only one
+    parent: the Slack assistant includes its own instance as a sub-agent, while
+    `root_agent` below stays a stand-alone agent for `adk web`.
+    """
+    return Agent(
+        name="repo_assistant",
+        model=MODEL,
+        description=(
+            "Answers questions about source code, configuration and documentation stored in the team's "
+            "git repositories (the knowledge base). Use it for anything about how a project works."
+        ),
+        instruction=INSTRUCTION,
+        # Plain functions: ADK wraps each one into a FunctionTool automatically.
+        tools=[list_repositories, sync_repository, list_files, search_code, read_file],
+    )
+
+
+root_agent = build_agent()
