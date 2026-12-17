@@ -1,8 +1,15 @@
 #!/usr/bin/env bash
-# Stage 8. Deletes everything the other scripts created. DESTRUCTIVE and irreversible:
-# the agent with all its sessions and memories, both Cloud Run services, the load
-# generator, service accounts, the custom role, IAM bindings, the alert policy, build
-# artifacts and the audit-log configuration.
+# Stage 8. Deletes everything the scripts of this repository created in the project.
+# DESTRUCTIVE and irreversible:
+#   * SRE assistant: the agent with all its sessions and memories, the Cloud Run
+#     services `web` and `patient`, the load generator, service accounts, the custom
+#     role, IAM bindings, the alert policy, build artifacts, the audit-log configuration;
+#   * Slack bot on ADK: the Cloud Run service `slack-bot`, its two secrets (the Slack
+#     tokens), its service account with its role bindings, the custom role;
+#   * low-code variant (lowcode/): the Cloud Run service `lowcode`, the Cloud SQL
+#     instance `lowcode-db` WITH ALL FLOWS, USERS AND CHAT HISTORY stored in it, the
+#     `lowcode-*` secrets, the Memory Bank instance `lowcode-memory` with its memories,
+#     the image repository, the service account with its role bindings.
 #
 # It refuses to run unless you pass the project ID as confirmation:
 #
@@ -10,13 +17,18 @@
 #
 # Left in place on purpose: the project itself, enabled APIs, logs and traces already
 # written (they expire on their own: logs after 30 days), and the default Compute
-# Engine service account. To remove absolutely everything, delete the project instead:
+# Engine service account. Also left, because they were made by hand in the console and
+# no script knows them: the OAuth client and consent screen used by Identity-Aware
+# Proxy for the low-code variant. Nothing outside Google Cloud is touched: the Slack and
+# Jira apps, the local Docker stacks.
+# To remove absolutely everything, delete the project instead:
 #   gcloud projects delete <PROJECT_ID>
 #
 # Each step tolerates "not found", so the script can be re-run after a partial failure.
 #
 # NOTE: this script has never been executed (project rule: only on the owner's explicit
-# command). Read it before the first run.
+# command). Read it before the first run. The Slack bot and low-code steps were added
+# later and are equally untested.
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 source "${SCRIPT_DIR}/env.sh"
@@ -71,9 +83,36 @@ else
 fi
 
 step "Cloud Run services"
-for service in web patient; do
+for service in web patient slack-bot lowcode; do
   try gcloud run services delete "${service}" --project="${PROJECT_ID}" --region="${REGION}" --quiet
 done
+
+step "Slack bot: the two Slack tokens in Secret Manager"
+for secret in slack-bot-app-token slack-bot-bot-token; do
+  try gcloud secrets delete "${secret}" --project="${PROJECT_ID}" --quiet
+done
+
+step "Low-code variant: Cloud SQL instance (flows, users and chat history go with it)"
+try gcloud sql instances delete lowcode-db --project="${PROJECT_ID}" --quiet
+
+step "Low-code variant: secrets"
+for secret in lowcode-database-url lowcode-secret-key lowcode-superuser-password \
+              lowcode-api-key lowcode-litellm-key lowcode-oauth-registrations; do
+  try gcloud secrets delete "${secret}" --project="${PROJECT_ID}" --quiet
+done
+
+step "Low-code variant: Memory Bank instance, including its memories"
+MEMORY_ID="$(AGENT_DISPLAY_NAME=lowcode-memory bash "${SCRIPT_DIR}/agent-id.sh" 2>/dev/null || true)"
+if [[ -n "${MEMORY_ID}" ]]; then
+  try curl -sS --fail-with-body -X DELETE -H "Authorization: Bearer ${TOKEN}" \
+    "${AIP}/projects/${PROJECT_ID}/locations/${REGION}/reasoningEngines/${MEMORY_ID}?force=true"
+else
+  echo "   (no instance named lowcode-memory)"
+fi
+
+step "Low-code variant: container images"
+try gcloud artifacts repositories delete lowcode \
+  --project="${PROJECT_ID}" --location="${REGION}" --quiet
 
 step "Build artifacts: container images and uploaded sources"
 try gcloud artifacts repositories delete cloud-run-source-deploy \
@@ -85,14 +124,32 @@ try gcloud projects remove-iam-policy-binding "${PROJECT_ID}" \
   --member="serviceAccount:run-builder@${PROJECT_ID}.iam.gserviceaccount.com" \
   --role="roles/run.builder" --condition=None --quiet >/dev/null
 
+# Project-level bindings are not removed together with a service account: they stay in
+# the policy as "deleted:serviceAccount:..." entries. So remove them first.
+unbind() {  # unbind <service account name> <role>...
+  local member="serviceAccount:$1@${PROJECT_ID}.iam.gserviceaccount.com"; shift
+  for role in "$@"; do
+    try gcloud projects remove-iam-policy-binding "${PROJECT_ID}" \
+      --member="${member}" --role="${role}" --condition=None --quiet >/dev/null
+  done
+}
+
+step "Project-level IAM bindings of the Slack bot and of the low-code runtime"
+unbind slack-bot "projects/${PROJECT_ID}/roles/geminiCaller" roles/bigquery.jobUser
+unbind lowcode-langflow roles/aiplatform.user roles/bigquery.jobUser roles/cloudsql.client \
+  roles/telemetry.writer roles/monitoring.metricWriter roles/logging.logWriter \
+  roles/serviceusage.serviceUsageConsumer
+
 step "Service accounts"
-for sa in web-chat patient-invoker patient-run run-builder; do
+for sa in web-chat patient-invoker patient-run run-builder slack-bot lowcode-langflow; do
   try gcloud iam service-accounts delete "${sa}@${PROJECT_ID}.iam.gserviceaccount.com" \
     --project="${PROJECT_ID}" --quiet
 done
 
-step "Custom role (soft-deleted first; the role ID stays reserved for a while)"
-try gcloud iam roles delete sreAgentInvoker --project="${PROJECT_ID}" --quiet >/dev/null
+step "Custom roles (soft-deleted first; a role ID stays reserved for a while)"
+for role in sreAgentInvoker geminiCaller; do
+  try gcloud iam roles delete "${role}" --project="${PROJECT_ID}" --quiet >/dev/null
+done
 
 step "Data Access audit log configuration"
 POLICY_FILE="$(mktemp)"
@@ -114,3 +171,5 @@ step "Done. Remaining resources to double-check:"
 gcloud run services list --project="${PROJECT_ID}" --format='value(metadata.name)'
 gcloud iam service-accounts list --project="${PROJECT_ID}" --format='value(email)'
 bash "${SCRIPT_DIR}/agent-id.sh" --list || true
+gcloud sql instances list --project="${PROJECT_ID}" --format='value(name)'
+gcloud secrets list --project="${PROJECT_ID}" --format='value(name)'

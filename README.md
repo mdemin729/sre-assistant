@@ -4,6 +4,19 @@ A demo project to evaluate what Google Cloud offers for agentic systems. The age
 itself is not the point; the platform around it is: deployment to a managed runtime,
 sessions, traces and logs, audit, long-term memory, and data sources connected via MCP.
 
+The repository has grown beyond the first scenario. It now holds:
+
+| What | Where | In short |
+|---|---|---|
+| SRE assistant (the original scenario) | `agent/sre_assistant/`, `patient/`, `web/`, `scripts/` | ADK agent on Agent Runtime, described in the sections below |
+| Repository assistant | `agent/repo_assistant/` | ADK agent that answers questions about git repositories (GitHub, GitLab), submodules included |
+| Slack bot on ADK | `agent/slack_bot/`, `agent/slack_assistant/` | A Slack app that answers from the repositories and from BigQuery; runs in Cloud Run |
+| Open-source variant | `oss/` | The SRE scenario without the Google platform |
+| Low-code variant | `lowcode/` | Langflow as a visual editor with Google Cloud around it |
+
+Each of them has its own README with details; this file covers the SRE assistant and
+points to the rest.
+
 ## Scenario
 
 A chat where you ask about the state of a demo service, and the agent answers using
@@ -13,7 +26,7 @@ real logs and metrics from the same project.
 |---|---|---|
 | `patient/` | Cloud Run | HTTP service with `/ok`, `/slow`, `/error` and `POST /fault?mode=errors\|latency\|off`; writes JSON logs |
 | Load generator | Cloud Scheduler | Hits the patient's endpoints once a minute |
-| `agent/` | Agent Runtime | ADK agent (Python): Cloud Logging MCP, Cloud Monitoring MCP, runbook search, Sessions, Memory Bank. Read-only |
+| `agent/sre_assistant/` | Agent Runtime | ADK agent (Python): Cloud Logging MCP, Cloud Monitoring MCP, runbook search, Sessions, Memory Bank. Read-only |
 | `web/` | Cloud Run (private) | One HTML page + a backend proxying to the agent; opened via `gcloud run services proxy` |
 | `scripts/ask.sh` | local | Asks the agent through the REST API with `curl` |
 
@@ -25,11 +38,20 @@ and get the answer from Memory Bank.
 ## Layout
 
 ```
-agent/      ADK agent (package `sre_assistant`) and its runbooks
+agent/      ADK agents and what runs them (one uv project, one virtualenv):
+              sre_assistant/    the SRE assistant and its runbooks
+              repo_assistant/   the repository assistant
+              slack_assistant/  coordinator agent for Slack (repositories + BigQuery)
+              slack_bot/        the process that connects the coordinator to Slack
+              tests/gitlab/     GitLab in Docker for the private-repository test
+              Dockerfile        container image of the Slack bot
 patient/    the patient service
 web/        the web chat
-scripts/    idempotent gcloud scripts (00-..., 10-..., 99-teardown.sh)
-docs/       FINDINGS.md (observations), IAM.md (granted roles), TOUR.md (the tour)
+scripts/    idempotent gcloud scripts (00-..., 10-..., 50-..., 99-teardown.sh)
+docs/       FINDINGS.md (observations), IAM.md (granted roles), TOUR.md (the tour),
+            MEMORY.md (Memory Bank), COMPARISON.md (Google vs open-source variant)
+oss/        the open-source variant (Docker Compose)
+lowcode/    the low-code variant (Langflow, local and on Cloud Run)
 ```
 
 ## Setup
@@ -56,7 +78,7 @@ gcloud auth application-default set-quota-project <PROJECT_ID>
 bash scripts/00-enable-apis.sh
 ```
 
-## Run the agent locally
+## Run the agents locally
 
 ```bash
 cd agent
@@ -65,7 +87,9 @@ uv sync
 uv run adk web --port 8000                         # open http://localhost:8000
 ```
 
-`adk web` must be started from `agent/` (the parent of the `sre_assistant` package).
+`adk web` must be started from `agent/` (the parent of the agent packages). The page
+offers three agents: `sre_assistant`, `repo_assistant` and `slack_assistant`; each needs
+its own `.env` copied from its `.env.example`. The repository assistant also needs `git`.
 
 ## Deploy and call the agent
 
@@ -103,19 +127,58 @@ not per user. Details, scope options and where to look: `docs/MEMORY.md`.
 
     uv run --directory agent python ../scripts/memory.py memories patient
 
+## Repository assistant
+
+Answers questions about the code of the repositories listed in
+`agent/repo_assistant/repos.json`: clones them (shallow, with submodules), then lists,
+searches and reads files, and cites `repository/path:line`. Private repositories use a
+read-only token taken from an environment variable. It runs locally; details, the plan
+and the integration test with GitLab in Docker are in `agent/repo_assistant/README.md`.
+
+## Slack bot on ADK
+
+A Slack app (Socket Mode) that answers direct messages and mentions with a coordinator
+agent over two specialists: the repository assistant and a BigQuery analyst. Details in
+`agent/slack_bot/README.md`.
+
+```bash
+bash scripts/50-slack-bot-secrets.sh    # the two Slack tokens go to Secret Manager
+bash scripts/51-deploy-slack-bot.sh     # Cloud Run service `slack-bot`, always on
+```
+
 ## Results and cleanup
 
 - `docs/FINDINGS.md` — summary, what works and what does not, approximate cost.
 - `docs/TOUR.md` — where to look at sessions, traces, logs, audit, memory.
 - `docs/IAM.md` — every granted role.
-- `scripts/99-teardown.sh <PROJECT_ID>` deletes everything. Destructive; it refuses to
-  run without the project ID as an argument.
+- `scripts/99-teardown.sh <PROJECT_ID>` deletes everything the scripts created in the
+  project: the SRE assistant scenario, the Slack bot (`slack-bot` service, its secrets,
+  account and role) and the low-code variant (Cloud Run `lowcode`, Cloud SQL
+  `lowcode-db` with all flows and chat history, secrets, Memory Bank instance, images).
+  Destructive; it refuses to run without the project ID as an argument, and it has
+  never been run. Not covered: the OAuth client made by hand for Identity-Aware Proxy,
+  and anything outside Google Cloud.
+
+What costs money while it exists, and how to stop only that:
+
+| Resource | Standing charge | Remove |
+|---|---|---|
+| Cloud Run service `slack-bot` (always on) | about 1.7 USD per day | `gcloud run services delete slack-bot --region us-central1` |
+| Cloud SQL instance `lowcode-db` | about 10 USD per month | `gcloud sql instances delete lowcode-db`, or pause it: `gcloud sql instances patch lowcode-db --activation-policy=NEVER` |
+| Local Docker stacks `oss`, `lowcode`, `gitlab-test` | none | `docker compose -p <name> down -v` |
 
 ## Open-source variant
 
 `oss/` rebuilds the same scenario without the Google platform (Langflow graph editor,
 Langfuse, Grafana, LiteLLM, MCP servers, Docker Compose). `docs/COMPARISON.md` compares
-the two.
+the two. See `oss/README.md`.
+
+## Low-code variant
+
+`lowcode/` uses Langflow as a visual editor for people who do not program, with Google
+Cloud around it: Cloud Run, Cloud SQL, Secret Manager, Identity-Aware Proxy, Gemini,
+Memory Bank, Cloud Trace. Data sources: BigQuery, GitHub, Google Docs, Slack, Jira. See
+`lowcode/README.md`.
 
 ## Status
 
@@ -129,6 +192,6 @@ the two.
 - [x] Stage 7. Audit and observability tour — `docs/TOUR.md`, `scripts/40-enable-audit-logs.sh`, `41-generate-activity.sh`, `42-create-alert.sh`
 - [x] Stage 8. Wrap-up — summary and cost in `docs/FINDINGS.md`; `scripts/99-teardown.sh` written, NOT run
 - [x] Open-source variant — `oss/`, comparison in `docs/COMPARISON.md`
-- [ ] Low-code variant (Langflow on Google Cloud) — `lowcode/`, stage 1 of 4 done
+- [x] Low-code variant (Langflow on Google Cloud) — `lowcode/`, stages 1-4 done and running on Cloud Run; its Slack bot was verified locally only
 - [ ] Repository assistant (a second ADK agent: git repositories with submodules as a knowledge base) — `agent/repo_assistant/`, stages 1-2 of 6 done (local; public and private repositories, tested against GitLab in Docker)
 - [x] Slack bot on ADK (Socket Mode; coordinator agent over the repository assistant and a BigQuery analyst) — `agent/slack_bot/`, `agent/slack_assistant/`; runs in Cloud Run (`scripts/51-deploy-slack-bot.sh`, always-on, about 1.7 USD/day) and answers in Slack
