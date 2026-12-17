@@ -5,15 +5,15 @@
  "data": {
   "nodes": [
    {
-    "id": "SlackOnMessageTrigger-1OY9e",
+    "id": "SlackOnMessageTrigger-wwJrs",
     "type": "genericNode",
     "position": {
      "x": 0,
      "y": 300
     },
     "data": {
-     "id": "SlackOnMessageTrigger-1OY9e",
-     "type": "SlackOnMessageTrigger",
+     "id": "SlackOnMessageTrigger-wwJrs",
+     "type": "ext:slack:SlackOnMessageTriggerComponent@official",
      "showNode": true,
      "node": {
       "template": {
@@ -332,14 +332,14 @@
     }
    },
    {
-    "id": "ParserComponent-TYXEq",
+    "id": "ParserComponent-NX0Si",
     "type": "genericNode",
     "position": {
      "x": 420,
      "y": 420
     },
     "data": {
-     "id": "ParserComponent-TYXEq",
+     "id": "ParserComponent-NX0Si",
      "type": "ParserComponent",
      "showNode": true,
      "node": {
@@ -536,14 +536,14 @@
     }
    },
    {
-    "id": "SlackPostAsAppComponent-3moh0",
+    "id": "SlackPostAsAppComponent-W4zNM",
     "type": "genericNode",
     "position": {
      "x": 860,
      "y": 0
     },
     "data": {
-     "id": "SlackPostAsAppComponent-3moh0",
+     "id": "SlackPostAsAppComponent-W4zNM",
      "type": "SlackPostAsAppComponent",
      "showNode": true,
      "node": {
@@ -944,14 +944,14 @@
     }
    },
    {
-    "id": "MemoryBankRecall-K3d4D",
+    "id": "MemoryBankRecall-x5dps",
     "type": "genericNode",
     "position": {
      "x": 860,
      "y": 360
     },
     "data": {
-     "id": "MemoryBankRecall-K3d4D",
+     "id": "MemoryBankRecall-x5dps",
      "type": "MemoryBankRecall",
      "showNode": true,
      "node": {
@@ -1160,14 +1160,14 @@
     }
    },
    {
-    "id": "BigQueryDescribe-o9bUO",
+    "id": "BigQueryDescribe-UyhOK",
     "type": "genericNode",
     "position": {
      "x": 860,
      "y": 700
     },
     "data": {
-     "id": "BigQueryDescribe-o9bUO",
+     "id": "BigQueryDescribe-UyhOK",
      "type": "BigQueryDescribe",
      "showNode": true,
      "node": {
@@ -1327,14 +1327,14 @@
     }
    },
    {
-    "id": "BigQueryReadOnlyQuery-FtsSD",
+    "id": "BigQueryReadOnlyQuery-Hn8C8",
     "type": "genericNode",
     "position": {
      "x": 860,
      "y": 1040
     },
     "data": {
-     "id": "BigQueryReadOnlyQuery-FtsSD",
+     "id": "BigQueryReadOnlyQuery-Hn8C8",
      "type": "BigQueryReadOnlyQuery",
      "showNode": true,
      "node": {
@@ -1565,14 +1565,14 @@
     }
    },
    {
-    "id": "GitHubListFiles-6aF1u",
+    "id": "GitHubListFiles-vtSrP",
     "type": "genericNode",
     "position": {
      "x": 860,
      "y": 1380
     },
     "data": {
-     "id": "GitHubListFiles-6aF1u",
+     "id": "GitHubListFiles-vtSrP",
      "type": "GitHubListFiles",
      "showNode": true,
      "node": {
@@ -1835,14 +1835,14 @@
     }
    },
    {
-    "id": "GitHubReadFile-1uQ8I",
+    "id": "GitHubReadFile-8oRWM",
     "type": "genericNode",
     "position": {
      "x": 860,
      "y": 1720
     },
     "data": {
-     "id": "GitHubReadFile-1uQ8I",
+     "id": "GitHubReadFile-8oRWM",
      "type": "GitHubReadFile",
      "showNode": true,
      "node": {
@@ -2105,7 +2105,7 @@
    },
    {
     "data": {
-     "id": "Agent-D95PR",
+     "id": "Agent-m663N",
      "node": {
       "base_classes": [
        "Message"
@@ -2747,7 +2747,7 @@
      "type": "Agent"
     },
     "dragging": false,
-    "id": "Agent-D95PR",
+    "id": "Agent-m663N",
     "position": {
      "x": 1300,
      "y": 250
@@ -2760,7 +2760,7 @@
    },
    {
     "data": {
-     "id": "ChatOutput-O073V",
+     "id": "ChatOutput-9wWTM",
      "node": {
       "base_classes": [
        "Message"
@@ -3032,7 +3032,7 @@
      "type": "ChatOutput"
     },
     "dragging": false,
-    "id": "ChatOutput-O073V",
+    "id": "ChatOutput-9wWTM",
     "position": {
      "x": 1800,
      "y": 400
@@ -3046,15 +3046,15 @@
   ],
   "edges": [
    {
-    "id": "reactflow__edge-SlackOnMessageTrigger-1OY9e{\u0153dataType\u0153:\u0153SlackOnMessageTrigger\u0153,\u0153id\u0153:\u0153SlackOnMessageTrigger-1OY9e\u0153,\u0153name\u0153:\u0153trigger_event\u0153,\u0153output_types\u0153:[\u0153JSON\u0153]}-ParserComponent-TYXEq{\u0153fieldName\u0153:\u0153input_data\u0153,\u0153id\u0153:\u0153ParserComponent-TYXEq\u0153,\u0153inputTypes\u0153:[\u0153DataFrame\u0153,\u0153Table\u0153,\u0153Data\u0153,\u0153JSON\u0153],\u0153type\u0153:\u0153other\u0153}",
-    "source": "SlackOnMessageTrigger-1OY9e",
-    "target": "ParserComponent-TYXEq",
-    "sourceHandle": "{\u0153dataType\u0153: \u0153SlackOnMessageTrigger\u0153, \u0153id\u0153: \u0153SlackOnMessageTrigger-1OY9e\u0153, \u0153name\u0153: \u0153trigger_event\u0153, \u0153output_types\u0153: [\u0153JSON\u0153]}",
-    "targetHandle": "{\u0153fieldName\u0153: \u0153input_data\u0153, \u0153id\u0153: \u0153ParserComponent-TYXEq\u0153, \u0153inputTypes\u0153: [\u0153DataFrame\u0153, \u0153Table\u0153, \u0153Data\u0153, \u0153JSON\u0153], \u0153type\u0153: \u0153other\u0153}",
+    "id": "reactflow__edge-SlackOnMessageTrigger-wwJrs{\u0153dataType\u0153:\u0153ext:slack:SlackOnMessageTriggerComponent@official\u0153,\u0153id\u0153:\u0153SlackOnMessageTrigger-wwJrs\u0153,\u0153name\u0153:\u0153trigger_event\u0153,\u0153output_types\u0153:[\u0153JSON\u0153]}-ParserComponent-NX0Si{\u0153fieldName\u0153:\u0153input_data\u0153,\u0153id\u0153:\u0153ParserComponent-NX0Si\u0153,\u0153inputTypes\u0153:[\u0153DataFrame\u0153,\u0153Table\u0153,\u0153Data\u0153,\u0153JSON\u0153],\u0153type\u0153:\u0153other\u0153}",
+    "source": "SlackOnMessageTrigger-wwJrs",
+    "target": "ParserComponent-NX0Si",
+    "sourceHandle": "{\u0153dataType\u0153: \u0153ext:slack:SlackOnMessageTriggerComponent@official\u0153, \u0153id\u0153: \u0153SlackOnMessageTrigger-wwJrs\u0153, \u0153name\u0153: \u0153trigger_event\u0153, \u0153output_types\u0153: [\u0153JSON\u0153]}",
+    "targetHandle": "{\u0153fieldName\u0153: \u0153input_data\u0153, \u0153id\u0153: \u0153ParserComponent-NX0Si\u0153, \u0153inputTypes\u0153: [\u0153DataFrame\u0153, \u0153Table\u0153, \u0153Data\u0153, \u0153JSON\u0153], \u0153type\u0153: \u0153other\u0153}",
     "data": {
      "sourceHandle": {
-      "dataType": "SlackOnMessageTrigger",
-      "id": "SlackOnMessageTrigger-1OY9e",
+      "dataType": "ext:slack:SlackOnMessageTriggerComponent@official",
+      "id": "SlackOnMessageTrigger-wwJrs",
       "name": "trigger_event",
       "output_types": [
        "JSON"
@@ -3062,7 +3062,7 @@
      },
      "targetHandle": {
       "fieldName": "input_data",
-      "id": "ParserComponent-TYXEq",
+      "id": "ParserComponent-NX0Si",
       "inputTypes": [
        "DataFrame",
        "Table",
@@ -3077,15 +3077,15 @@
     "selected": false
    },
    {
-    "id": "reactflow__edge-ParserComponent-TYXEq{\u0153dataType\u0153:\u0153ParserComponent\u0153,\u0153id\u0153:\u0153ParserComponent-TYXEq\u0153,\u0153name\u0153:\u0153parsed_text\u0153,\u0153output_types\u0153:[\u0153Message\u0153]}-Agent-D95PR{\u0153fieldName\u0153:\u0153input_value\u0153,\u0153id\u0153:\u0153Agent-D95PR\u0153,\u0153inputTypes\u0153:[\u0153Message\u0153],\u0153type\u0153:\u0153str\u0153}",
-    "source": "ParserComponent-TYXEq",
-    "target": "Agent-D95PR",
-    "sourceHandle": "{\u0153dataType\u0153: \u0153ParserComponent\u0153, \u0153id\u0153: \u0153ParserComponent-TYXEq\u0153, \u0153name\u0153: \u0153parsed_text\u0153, \u0153output_types\u0153: [\u0153Message\u0153]}",
-    "targetHandle": "{\u0153fieldName\u0153: \u0153input_value\u0153, \u0153id\u0153: \u0153Agent-D95PR\u0153, \u0153inputTypes\u0153: [\u0153Message\u0153], \u0153type\u0153: \u0153str\u0153}",
+    "id": "reactflow__edge-ParserComponent-NX0Si{\u0153dataType\u0153:\u0153ParserComponent\u0153,\u0153id\u0153:\u0153ParserComponent-NX0Si\u0153,\u0153name\u0153:\u0153parsed_text\u0153,\u0153output_types\u0153:[\u0153Message\u0153]}-Agent-m663N{\u0153fieldName\u0153:\u0153input_value\u0153,\u0153id\u0153:\u0153Agent-m663N\u0153,\u0153inputTypes\u0153:[\u0153Message\u0153],\u0153type\u0153:\u0153str\u0153}",
+    "source": "ParserComponent-NX0Si",
+    "target": "Agent-m663N",
+    "sourceHandle": "{\u0153dataType\u0153: \u0153ParserComponent\u0153, \u0153id\u0153: \u0153ParserComponent-NX0Si\u0153, \u0153name\u0153: \u0153parsed_text\u0153, \u0153output_types\u0153: [\u0153Message\u0153]}",
+    "targetHandle": "{\u0153fieldName\u0153: \u0153input_value\u0153, \u0153id\u0153: \u0153Agent-m663N\u0153, \u0153inputTypes\u0153: [\u0153Message\u0153], \u0153type\u0153: \u0153str\u0153}",
     "data": {
      "sourceHandle": {
       "dataType": "ParserComponent",
-      "id": "ParserComponent-TYXEq",
+      "id": "ParserComponent-NX0Si",
       "name": "parsed_text",
       "output_types": [
        "Message"
@@ -3093,7 +3093,7 @@
      },
      "targetHandle": {
       "fieldName": "input_value",
-      "id": "Agent-D95PR",
+      "id": "Agent-m663N",
       "inputTypes": [
        "Message"
       ],
@@ -3105,15 +3105,15 @@
     "selected": false
    },
    {
-    "id": "reactflow__edge-Agent-D95PR{\u0153dataType\u0153:\u0153Agent\u0153,\u0153id\u0153:\u0153Agent-D95PR\u0153,\u0153name\u0153:\u0153response\u0153,\u0153output_types\u0153:[\u0153Message\u0153]}-ChatOutput-O073V{\u0153fieldName\u0153:\u0153input_value\u0153,\u0153id\u0153:\u0153ChatOutput-O073V\u0153,\u0153inputTypes\u0153:[\u0153Data\u0153,\u0153JSON\u0153,\u0153DataFrame\u0153,\u0153Table\u0153,\u0153Message\u0153],\u0153type\u0153:\u0153other\u0153}",
-    "source": "Agent-D95PR",
-    "target": "ChatOutput-O073V",
-    "sourceHandle": "{\u0153dataType\u0153: \u0153Agent\u0153, \u0153id\u0153: \u0153Agent-D95PR\u0153, \u0153name\u0153: \u0153response\u0153, \u0153output_types\u0153: [\u0153Message\u0153]}",
-    "targetHandle": "{\u0153fieldName\u0153: \u0153input_value\u0153, \u0153id\u0153: \u0153ChatOutput-O073V\u0153, \u0153inputTypes\u0153: [\u0153Data\u0153, \u0153JSON\u0153, \u0153DataFrame\u0153, \u0153Table\u0153, \u0153Message\u0153], \u0153type\u0153: \u0153other\u0153}",
+    "id": "reactflow__edge-Agent-m663N{\u0153dataType\u0153:\u0153Agent\u0153,\u0153id\u0153:\u0153Agent-m663N\u0153,\u0153name\u0153:\u0153response\u0153,\u0153output_types\u0153:[\u0153Message\u0153]}-ChatOutput-9wWTM{\u0153fieldName\u0153:\u0153input_value\u0153,\u0153id\u0153:\u0153ChatOutput-9wWTM\u0153,\u0153inputTypes\u0153:[\u0153Data\u0153,\u0153JSON\u0153,\u0153DataFrame\u0153,\u0153Table\u0153,\u0153Message\u0153],\u0153type\u0153:\u0153other\u0153}",
+    "source": "Agent-m663N",
+    "target": "ChatOutput-9wWTM",
+    "sourceHandle": "{\u0153dataType\u0153: \u0153Agent\u0153, \u0153id\u0153: \u0153Agent-m663N\u0153, \u0153name\u0153: \u0153response\u0153, \u0153output_types\u0153: [\u0153Message\u0153]}",
+    "targetHandle": "{\u0153fieldName\u0153: \u0153input_value\u0153, \u0153id\u0153: \u0153ChatOutput-9wWTM\u0153, \u0153inputTypes\u0153: [\u0153Data\u0153, \u0153JSON\u0153, \u0153DataFrame\u0153, \u0153Table\u0153, \u0153Message\u0153], \u0153type\u0153: \u0153other\u0153}",
     "data": {
      "sourceHandle": {
       "dataType": "Agent",
-      "id": "Agent-D95PR",
+      "id": "Agent-m663N",
       "name": "response",
       "output_types": [
        "Message"
@@ -3121,7 +3121,7 @@
      },
      "targetHandle": {
       "fieldName": "input_value",
-      "id": "ChatOutput-O073V",
+      "id": "ChatOutput-9wWTM",
       "inputTypes": [
        "Data",
        "JSON",
@@ -3137,15 +3137,15 @@
     "selected": false
    },
    {
-    "id": "reactflow__edge-SlackPostAsAppComponent-3moh0{\u0153dataType\u0153:\u0153SlackPostAsAppComponent\u0153,\u0153id\u0153:\u0153SlackPostAsAppComponent-3moh0\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-D95PR{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-D95PR\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
-    "source": "SlackPostAsAppComponent-3moh0",
-    "target": "Agent-D95PR",
-    "sourceHandle": "{\u0153dataType\u0153: \u0153SlackPostAsAppComponent\u0153, \u0153id\u0153: \u0153SlackPostAsAppComponent-3moh0\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
-    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-D95PR\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
+    "id": "reactflow__edge-SlackPostAsAppComponent-W4zNM{\u0153dataType\u0153:\u0153SlackPostAsAppComponent\u0153,\u0153id\u0153:\u0153SlackPostAsAppComponent-W4zNM\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-m663N{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-m663N\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
+    "source": "SlackPostAsAppComponent-W4zNM",
+    "target": "Agent-m663N",
+    "sourceHandle": "{\u0153dataType\u0153: \u0153SlackPostAsAppComponent\u0153, \u0153id\u0153: \u0153SlackPostAsAppComponent-W4zNM\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
+    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-m663N\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
     "data": {
      "sourceHandle": {
       "dataType": "SlackPostAsAppComponent",
-      "id": "SlackPostAsAppComponent-3moh0",
+      "id": "SlackPostAsAppComponent-W4zNM",
       "name": "component_as_tool",
       "output_types": [
        "Tool"
@@ -3153,7 +3153,7 @@
      },
      "targetHandle": {
       "fieldName": "tools",
-      "id": "Agent-D95PR",
+      "id": "Agent-m663N",
       "inputTypes": [
        "Tool"
       ],
@@ -3165,15 +3165,15 @@
     "selected": false
    },
    {
-    "id": "reactflow__edge-MemoryBankRecall-K3d4D{\u0153dataType\u0153:\u0153MemoryBankRecall\u0153,\u0153id\u0153:\u0153MemoryBankRecall-K3d4D\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-D95PR{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-D95PR\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
-    "source": "MemoryBankRecall-K3d4D",
-    "target": "Agent-D95PR",
-    "sourceHandle": "{\u0153dataType\u0153: \u0153MemoryBankRecall\u0153, \u0153id\u0153: \u0153MemoryBankRecall-K3d4D\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
-    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-D95PR\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
+    "id": "reactflow__edge-MemoryBankRecall-x5dps{\u0153dataType\u0153:\u0153MemoryBankRecall\u0153,\u0153id\u0153:\u0153MemoryBankRecall-x5dps\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-m663N{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-m663N\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
+    "source": "MemoryBankRecall-x5dps",
+    "target": "Agent-m663N",
+    "sourceHandle": "{\u0153dataType\u0153: \u0153MemoryBankRecall\u0153, \u0153id\u0153: \u0153MemoryBankRecall-x5dps\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
+    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-m663N\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
     "data": {
      "sourceHandle": {
       "dataType": "MemoryBankRecall",
-      "id": "MemoryBankRecall-K3d4D",
+      "id": "MemoryBankRecall-x5dps",
       "name": "component_as_tool",
       "output_types": [
        "Tool"
@@ -3181,7 +3181,7 @@
      },
      "targetHandle": {
       "fieldName": "tools",
-      "id": "Agent-D95PR",
+      "id": "Agent-m663N",
       "inputTypes": [
        "Tool"
       ],
@@ -3193,15 +3193,15 @@
     "selected": false
    },
    {
-    "id": "reactflow__edge-BigQueryDescribe-o9bUO{\u0153dataType\u0153:\u0153BigQueryDescribe\u0153,\u0153id\u0153:\u0153BigQueryDescribe-o9bUO\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-D95PR{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-D95PR\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
-    "source": "BigQueryDescribe-o9bUO",
-    "target": "Agent-D95PR",
-    "sourceHandle": "{\u0153dataType\u0153: \u0153BigQueryDescribe\u0153, \u0153id\u0153: \u0153BigQueryDescribe-o9bUO\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
-    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-D95PR\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
+    "id": "reactflow__edge-BigQueryDescribe-UyhOK{\u0153dataType\u0153:\u0153BigQueryDescribe\u0153,\u0153id\u0153:\u0153BigQueryDescribe-UyhOK\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-m663N{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-m663N\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
+    "source": "BigQueryDescribe-UyhOK",
+    "target": "Agent-m663N",
+    "sourceHandle": "{\u0153dataType\u0153: \u0153BigQueryDescribe\u0153, \u0153id\u0153: \u0153BigQueryDescribe-UyhOK\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
+    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-m663N\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
     "data": {
      "sourceHandle": {
       "dataType": "BigQueryDescribe",
-      "id": "BigQueryDescribe-o9bUO",
+      "id": "BigQueryDescribe-UyhOK",
       "name": "component_as_tool",
       "output_types": [
        "Tool"
@@ -3209,7 +3209,7 @@
      },
      "targetHandle": {
       "fieldName": "tools",
-      "id": "Agent-D95PR",
+      "id": "Agent-m663N",
       "inputTypes": [
        "Tool"
       ],
@@ -3221,15 +3221,15 @@
     "selected": false
    },
    {
-    "id": "reactflow__edge-BigQueryReadOnlyQuery-FtsSD{\u0153dataType\u0153:\u0153BigQueryReadOnlyQuery\u0153,\u0153id\u0153:\u0153BigQueryReadOnlyQuery-FtsSD\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-D95PR{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-D95PR\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
-    "source": "BigQueryReadOnlyQuery-FtsSD",
-    "target": "Agent-D95PR",
-    "sourceHandle": "{\u0153dataType\u0153: \u0153BigQueryReadOnlyQuery\u0153, \u0153id\u0153: \u0153BigQueryReadOnlyQuery-FtsSD\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
-    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-D95PR\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
+    "id": "reactflow__edge-BigQueryReadOnlyQuery-Hn8C8{\u0153dataType\u0153:\u0153BigQueryReadOnlyQuery\u0153,\u0153id\u0153:\u0153BigQueryReadOnlyQuery-Hn8C8\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-m663N{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-m663N\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
+    "source": "BigQueryReadOnlyQuery-Hn8C8",
+    "target": "Agent-m663N",
+    "sourceHandle": "{\u0153dataType\u0153: \u0153BigQueryReadOnlyQuery\u0153, \u0153id\u0153: \u0153BigQueryReadOnlyQuery-Hn8C8\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
+    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-m663N\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
     "data": {
      "sourceHandle": {
       "dataType": "BigQueryReadOnlyQuery",
-      "id": "BigQueryReadOnlyQuery-FtsSD",
+      "id": "BigQueryReadOnlyQuery-Hn8C8",
       "name": "component_as_tool",
       "output_types": [
        "Tool"
@@ -3237,7 +3237,7 @@
      },
      "targetHandle": {
       "fieldName": "tools",
-      "id": "Agent-D95PR",
+      "id": "Agent-m663N",
       "inputTypes": [
        "Tool"
       ],
@@ -3249,15 +3249,15 @@
     "selected": false
    },
    {
-    "id": "reactflow__edge-GitHubListFiles-6aF1u{\u0153dataType\u0153:\u0153GitHubListFiles\u0153,\u0153id\u0153:\u0153GitHubListFiles-6aF1u\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-D95PR{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-D95PR\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
-    "source": "GitHubListFiles-6aF1u",
-    "target": "Agent-D95PR",
-    "sourceHandle": "{\u0153dataType\u0153: \u0153GitHubListFiles\u0153, \u0153id\u0153: \u0153GitHubListFiles-6aF1u\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
-    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-D95PR\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
+    "id": "reactflow__edge-GitHubListFiles-vtSrP{\u0153dataType\u0153:\u0153GitHubListFiles\u0153,\u0153id\u0153:\u0153GitHubListFiles-vtSrP\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-m663N{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-m663N\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
+    "source": "GitHubListFiles-vtSrP",
+    "target": "Agent-m663N",
+    "sourceHandle": "{\u0153dataType\u0153: \u0153GitHubListFiles\u0153, \u0153id\u0153: \u0153GitHubListFiles-vtSrP\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
+    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-m663N\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
     "data": {
      "sourceHandle": {
       "dataType": "GitHubListFiles",
-      "id": "GitHubListFiles-6aF1u",
+      "id": "GitHubListFiles-vtSrP",
       "name": "component_as_tool",
       "output_types": [
        "Tool"
@@ -3265,7 +3265,7 @@
      },
      "targetHandle": {
       "fieldName": "tools",
-      "id": "Agent-D95PR",
+      "id": "Agent-m663N",
       "inputTypes": [
        "Tool"
       ],
@@ -3277,15 +3277,15 @@
     "selected": false
    },
    {
-    "id": "reactflow__edge-GitHubReadFile-1uQ8I{\u0153dataType\u0153:\u0153GitHubReadFile\u0153,\u0153id\u0153:\u0153GitHubReadFile-1uQ8I\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-D95PR{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-D95PR\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
-    "source": "GitHubReadFile-1uQ8I",
-    "target": "Agent-D95PR",
-    "sourceHandle": "{\u0153dataType\u0153: \u0153GitHubReadFile\u0153, \u0153id\u0153: \u0153GitHubReadFile-1uQ8I\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
-    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-D95PR\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
+    "id": "reactflow__edge-GitHubReadFile-8oRWM{\u0153dataType\u0153:\u0153GitHubReadFile\u0153,\u0153id\u0153:\u0153GitHubReadFile-8oRWM\u0153,\u0153name\u0153:\u0153component_as_tool\u0153,\u0153output_types\u0153:[\u0153Tool\u0153]}-Agent-m663N{\u0153fieldName\u0153:\u0153tools\u0153,\u0153id\u0153:\u0153Agent-m663N\u0153,\u0153inputTypes\u0153:[\u0153Tool\u0153],\u0153type\u0153:\u0153other\u0153}",
+    "source": "GitHubReadFile-8oRWM",
+    "target": "Agent-m663N",
+    "sourceHandle": "{\u0153dataType\u0153: \u0153GitHubReadFile\u0153, \u0153id\u0153: \u0153GitHubReadFile-8oRWM\u0153, \u0153name\u0153: \u0153component_as_tool\u0153, \u0153output_types\u0153: [\u0153Tool\u0153]}",
+    "targetHandle": "{\u0153fieldName\u0153: \u0153tools\u0153, \u0153id\u0153: \u0153Agent-m663N\u0153, \u0153inputTypes\u0153: [\u0153Tool\u0153], \u0153type\u0153: \u0153other\u0153}",
     "data": {
      "sourceHandle": {
       "dataType": "GitHubReadFile",
-      "id": "GitHubReadFile-1uQ8I",
+      "id": "GitHubReadFile-8oRWM",
       "name": "component_as_tool",
       "output_types": [
        "Tool"
@@ -3293,7 +3293,7 @@
      },
      "targetHandle": {
       "fieldName": "tools",
-      "id": "Agent-D95PR",
+      "id": "Agent-m663N",
       "inputTypes": [
        "Tool"
       ],

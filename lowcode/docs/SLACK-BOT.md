@@ -74,6 +74,13 @@ answer it.
 ## Limits
 
 - The trigger hears every conversation the app can see; narrow it with *Channel IDs* or
-  *Only when the app is mentioned* on the trigger node.
+  *Only when the app is mentioned* on the trigger node. With *Only when the app is
+  mentioned* switched on, direct messages no longer start the flow: Slack sends a mention
+  event only for channels, and the trigger then ignores plain `message` events without
+  logging anything.
+- A trigger node is recognised by its namespaced type
+  (`ext:slack:SlackOnMessageTriggerComponent@official`). A flow file that carries the short
+  type shows "Save the flow to create this trigger" forever; `build-flows.py` writes the
+  namespaced one.
 - The connections are personal: the trigger must use a connection of the flow's owner.
 - Slack allows at most 10 sockets per app.

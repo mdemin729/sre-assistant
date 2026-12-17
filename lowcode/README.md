@@ -14,7 +14,7 @@ account keys anywhere.
 |---|---|---|
 | 1 | Local stack; Gemini via ADC; BigQuery and GitHub nodes; three demo flows; telemetry to Cloud Trace / Monitoring | done |
 | 2 | Slack, Jira, Google Docs | done: in the cloud Playground the Workspace assistant listed and read Jira issues, found a Slack message and read its thread, and listed, read and summarised a shared Google Doc; all six tools without errors |
-| 2b | Slack bot: the agent answers inside Slack (Socket Mode trigger) | flow and listener in place locally; waiting for the Slack app changes and tokens (`docs/SLACK-BOT.md`); always-on Cloud Run mode written but not deployed |
+| 2b | Slack bot: the agent answers inside Slack (Socket Mode trigger) | verified locally: a direct message to the app in Slack is answered in Slack from BigQuery (`docs/SLACK-BOT.md`); always-on Cloud Run mode written but not deployed |
 | 3 | Long-term agent memory in Memory Bank: `Remember` and `Recall` nodes | done |
 | 4 | Cloud Run + Cloud SQL + Secret Manager + Identity-Aware Proxy | done: flows verified in the cloud; Google sign-in through IAP opens Langflow with an automatically created user |
 

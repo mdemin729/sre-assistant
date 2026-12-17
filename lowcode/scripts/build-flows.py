@@ -11,6 +11,7 @@ tool nodes from the server's component catalogue with Tool Mode switched on.
 
 import copy
 import json
+import os
 import pathlib
 import random
 import string
@@ -38,6 +39,10 @@ def call(method: str, path: str, body=None, token: str | None = None, form: bool
 TOKEN = call("POST", "/api/v1/login", {"username": ENV["LANGFLOW_SUPERUSER"], "password": ENV["LANGFLOW_SUPERUSER_PASSWORD"]}, form=True)["access_token"]
 CATALOGUE = call("GET", "/api/v1/all", token=TOKEN)
 TEMPLATE_FLOW = json.loads((ROOT.parent / "oss" / "langflow" / "sre-assistant.flow.json").read_text(encoding="utf-8"))
+
+
+# Handle of the connection that holds the app-level token (Socket Mode).
+SLACK_SOCKET_CONNECTION = os.environ.get("SLACK_SOCKET_CONNECTION", "slack/socket")
 
 
 def new_id(kind: str) -> str:
@@ -96,8 +101,10 @@ def plain_node(category: str, key_part: str, x: int, y: int, values: dict | None
     spec = copy.deepcopy(CATALOGUE[category][key])
     for field, value in (values or {}).items():
         spec["template"][field]["value"] = value
-    kind = spec.get("name") or key
-    node_id = new_id(kind)
+    # Bundled nodes must keep their namespaced type ("ext:slack:...@official"): Langflow
+    # recognises a trigger node by it, and with the short name no trigger is ever created.
+    kind = key if key.startswith("ext:") else (spec.get("name") or key)
+    node_id = new_id(spec.get("name") or key)
     return {
         "id": node_id,
         "type": "genericNode",
@@ -160,7 +167,7 @@ def slack_bot_flow() -> dict:
     whole event is turned into text (Parser in Stringify mode) and given to the agent.
     The reply is not the flow's output: the agent posts it with a tool.
     """
-    trigger = plain_node("slack", "SlackOnMessageTrigger", 0, 300, {"connection": "slack/socket"})
+    trigger = plain_node("slack", "SlackOnMessageTrigger", 0, 300, {"connection": SLACK_SOCKET_CONNECTION})
     parser = plain_node("processing", "ParserComponent", 420, 420, {"mode": "Stringify"})
     agent, chat_out = base_node("Agent"), base_node("ChatOutput")
     agent["position"], chat_out["position"] = {"x": 1300, "y": 250}, {"x": 1800, "y": 400}
