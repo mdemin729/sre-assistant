@@ -8,6 +8,10 @@ with its submodules checked out inside it, so a search covers the dependencies t
 project pulls in through submodules.
 
 Safety rules applied to every git call (see `_git_env`):
+  * A token for a private repository is never written anywhere: `repos.json` names the
+    environment variable that holds it, and git asks for it through a credential
+    helper at the moment it needs it. The same token serves the submodules that live
+    on the same host.
   * HTTPS only. Submodules that point at SSH addresses of the well-known hosts are
     rewritten to HTTPS, anything else fails instead of trying another protocol.
   * git never asks for a password interactively (it would hang a server process).
@@ -19,12 +23,14 @@ Safety rules applied to every git call (see `_git_env`):
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import threading
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import urlsplit
 
 PACKAGE_DIR = Path(__file__).parent
 
@@ -35,6 +41,10 @@ CONFIG_FILE = Path(os.environ.get("REPO_ASSISTANT_CONFIG", PACKAGE_DIR / "repos.
 CACHE_DIR = Path(os.environ.get("REPO_ASSISTANT_CACHE", PACKAGE_DIR.parent / ".repo-cache")).resolve()
 
 CLONE_TIMEOUT_S = 600
+
+# Plain http:// is refused unless this is set. It exists for the integration test, which
+# talks to a GitLab container on localhost; never set it in a deployment.
+ALLOW_HTTP = os.environ.get("REPO_ASSISTANT_ALLOW_HTTP") == "1"
 
 # git reads this file instead of the user's ~/.gitconfig. A file is used (rather than
 # `git -c key=value`) because git strips command-line settings when it starts the child
@@ -65,6 +75,15 @@ class Repo:
     url: str
     ref: str | None = None  # branch or tag; None means the remote's default branch
     description: str = ""
+    # Name of the environment variable that holds a read-only access token; None for a
+    # public repository. The token itself never appears in the configuration.
+    token_env: str | None = None
+
+    @property
+    def host(self) -> str:
+        """Scheme and host, e.g. "https://gitlab.com": what a token is valid for."""
+        parts = urlsplit(self.url)
+        return f"{parts.scheme}://{parts.netloc}"
 
 
 def configured_repos() -> dict[str, Repo]:
@@ -73,23 +92,50 @@ def configured_repos() -> dict[str, Repo]:
     entries = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
     repos = {}
     for entry in entries:
-        repo = Repo(entry["name"], entry["url"], entry.get("ref"), entry.get("description", ""))
-        if not repo.url.startswith("https://"):
+        repo = Repo(entry["name"], entry["url"], entry.get("ref"), entry.get("description", ""), entry.get("token_env"))
+        if not (repo.url.startswith("https://") or (ALLOW_HTTP and repo.url.startswith("http://"))):
             raise RepoError(f"Repository {repo.name}: only https:// URLs are supported, got {repo.url}")
+        if repo.token_env and not re.fullmatch(r"[A-Z_][A-Z0-9_]*", repo.token_env):
+            raise RepoError(f"Repository {repo.name}: token_env must be the NAME of an environment variable")
         repos[repo.name] = repo
     return repos
+
+
+def _credential_config() -> str:
+    """git settings that hand out the tokens, one section per host that has one.
+
+    A credential helper is a command git runs when a server asks for a password. Here
+    it is a one-line shell function that prints the value of an environment variable,
+    so this file contains the variable's NAME only. The empty `helper =` line first
+    removes the helpers inherited from the system configuration (on Windows that is a
+    credential manager which would otherwise open a login window).
+    """
+    sections = []
+    seen = set()
+    for repo in configured_repos().values():
+        if not repo.token_env or repo.host in seen:
+            continue
+        seen.add(repo.host)
+        # GitLab accepts any user name together with an access token; GitHub documents
+        # this one for tokens.
+        user = "x-access-token" if "github" in repo.host else "oauth2"
+        helper = f"!f() {{ test \\\"$1\\\" = get && printf 'username=%s\\\\npassword=%s\\\\n' {user} \\\"${repo.token_env}\\\"; }}; f"
+        sections.append(f'[credential "{repo.host}"]\n\thelper =\n\thelper = "{helper}"\n')
+    return "".join(sections)
 
 
 def _git_env() -> dict[str, str]:
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     config = CACHE_DIR / ".gitconfig"
-    if not config.exists() or config.read_text(encoding="utf-8") != _GIT_CONFIG:
-        config.write_text(_GIT_CONFIG, encoding="utf-8")
+    wanted = _GIT_CONFIG + _credential_config()
+    if not config.exists() or config.read_text(encoding="utf-8") != wanted:
+        config.write_text(wanted, encoding="utf-8")
     env = dict(os.environ)
     env.update(
         GIT_CONFIG_GLOBAL=str(config),
-        GIT_ALLOW_PROTOCOL="https",  # applies to submodules as well
+        GIT_ALLOW_PROTOCOL="https:http" if ALLOW_HTTP else "https",  # applies to submodules as well
         GIT_TERMINAL_PROMPT="0",
+        GCM_INTERACTIVE="never",  # the Windows credential manager must not open a window
         GIT_LFS_SKIP_SMUDGE="1",  # large binary files are of no use for answering questions
     )
     return env
@@ -146,6 +192,8 @@ def ensure(name: str, refresh: bool = False) -> Path:
     if name not in repos:
         raise RepoError(f"Unknown repository '{name}'. Known repositories: {', '.join(sorted(repos))}")
     repo = repos[name]
+    if repo.token_env and not os.environ.get(repo.token_env):
+        raise RepoError(f"Repository '{name}' needs an access token in the environment variable {repo.token_env}, which is not set")
     target = repo_dir(name)
     with _lock(name):
         if not is_cloned(name):

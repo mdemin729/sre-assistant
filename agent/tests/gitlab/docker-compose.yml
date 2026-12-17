@@ -1,0 +1,35 @@
+# A throwaway GitLab for the integration test of the repository assistant.
+# Local only: bound to 127.0.0.1, plain HTTP, data in named volumes.
+#   bash agent/tests/gitlab/setup.sh     start it and create the test data
+#   docker compose -p gitlab-test down -v     remove it with all its data
+name: gitlab-test
+
+services:
+  gitlab:
+    image: gitlab/gitlab-ce:19.6.4-ce.0
+    hostname: localhost
+    ports:
+      - "127.0.0.1:8939:8939"
+    shm_size: 256m
+    environment:
+      # Read by GitLab on the very first start only. Generated into .env by setup.sh.
+      GITLAB_ROOT_PASSWORD: ${GITLAB_ROOT_PASSWORD:?run setup.sh, it generates .env}
+      # GitLab's own configuration file, inline. The services switched off here are
+      # not needed for cloning over HTTP and save about a gigabyte of memory.
+      GITLAB_OMNIBUS_CONFIG: |
+        external_url 'http://localhost:8939'
+        puma['worker_processes'] = 0
+        sidekiq['concurrency'] = 5
+        prometheus_monitoring['enable'] = false
+        gitlab_kas['enable'] = false
+        registry['enable'] = false
+        gitlab_rails['gitlab_shell_ssh_port'] = 2224
+    volumes:
+      - config:/etc/gitlab
+      - logs:/var/log/gitlab
+      - data:/var/opt/gitlab
+
+volumes:
+  config:
+  logs:
+  data:

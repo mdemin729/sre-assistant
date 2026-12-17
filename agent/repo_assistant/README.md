@@ -4,7 +4,7 @@ An ADK agent that answers questions about the code of a list of git repositories
 repositories are cloned locally, with their submodules, and are the agent's knowledge
 base. GitHub and GitLab are treated the same way: anything reachable over HTTPS.
 
-Stage 1 of the plan below: it runs locally and reads public repositories.
+Stages 1 and 2 of the plan below: it runs locally and reads public and private repositories.
 
 ## How it works
 
@@ -22,6 +22,39 @@ Stage 1 of the plan below: it runs locally and reads public repositories.
 Submodules are checked out inside the clone, so listing, search and reading cover the
 dependencies a project pulls in that way. Submodule URLs that use SSH on github.com or
 gitlab.com are rewritten to HTTPS; other protocols are refused.
+
+## Private repositories
+
+A repository entry may carry `"token_env": "NAME"`: the name of an environment variable
+that holds a read-only access token (GitLab: a personal, group or project access token
+with the `read_repository` scope; GitHub: a fine-grained token with read access to
+contents). The token itself is never written to `repos.json`, to the git configuration
+or into the clone: git asks for it through a credential helper that prints the variable.
+One token serves every repository and submodule on the same host.
+
+In Google Cloud the variable will come from Secret Manager (stage 3). Locally, set it in
+the shell that starts the agent.
+
+## Integration test with a local GitLab
+
+`agent/tests/gitlab/` starts GitLab CE in Docker and checks the private path end to end.
+
+```bash
+bash agent/tests/gitlab/setup.sh        # first start: about 5 minutes, 1.4 GB image, ~4 GB RAM
+bash agent/tests/gitlab/test.sh         # store and tools, no model calls
+bash agent/tests/gitlab/test.sh --ask   # also asks the agent a question
+docker compose -p gitlab-test down -v   # remove the container and its data
+```
+
+`setup.sh` creates a private group `demo` with two private projects (`shop-app`, which
+includes `pricing-lib` as a submodule), a user `agent-reader` with the Reporter role and
+a `read_repository` token for that user. Generated secrets live in
+`agent/tests/gitlab/.env` (git-ignored) and are valid for that container only. GitLab
+listens on http://localhost:8939 (8929, GitLab's usual example port, may be taken).
+
+The test checks: no token and a wrong token are refused; the read-only token clones the
+project and its private submodule; search and read reach into the submodule; a refresh
+works; the token is not found in any file of the cache.
 
 ## Run locally
 
@@ -59,18 +92,19 @@ Settings (environment variables):
 |---|---|---|
 | 0 | Check the docs (Cloud Run file system and volumes, ADK on Cloud Run) | done, see `docs/FINDINGS.md` |
 | 1 | Local agent over public repositories, with submodules | done |
-| 2 | Private repositories: read-only tokens from Secret Manager, one secret per host | |
-| 3 | Deploy to Cloud Run (private, scale to zero), clones in the container file system | |
+| 2 | Private repositories: read-only token per host, taken from an environment variable | done, tested against a local GitLab |
+| 3 | Deploy to Cloud Run (private, scale to zero), tokens from Secret Manager, clones in the container file system | |
 | 4 | Shared cache: repository snapshots in Cloud Storage, refreshed by a scheduled job | |
 | 5 | Cloning arbitrary public repositories named in a request, with limits | |
 | 6 | If needed: an index for semantic search; Filestore or a VM for many gigabytes | |
 
 ## Not done yet, not tested
 
-- Private repositories. Locally git would use the machine's own credential helper; this
-  was not tried.
+- Private repositories on gitlab.com and GitHub: the token path was tested against the
+  local GitLab container only.
+- That the read-only token cannot push was not checked (the agent has no tool that
+  would try).
 - The SSH-to-HTTPS rewrite for submodule URLs is configured but was not exercised: the
   test repository's submodule already uses HTTPS.
-- `sync_repository` with `refresh=true`.
 - Large repositories: the biggest one tried is `google/adk-python` (71 MB as a shallow
   clone, cloned in about 5 seconds).

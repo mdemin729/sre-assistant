@@ -130,4 +130,4 @@ the two.
 - [x] Stage 8. Wrap-up — summary and cost in `docs/FINDINGS.md`; `scripts/99-teardown.sh` written, NOT run
 - [x] Open-source variant — `oss/`, comparison in `docs/COMPARISON.md`
 - [ ] Low-code variant (Langflow on Google Cloud) — `lowcode/`, stage 1 of 4 done
-- [ ] Repository assistant (a second ADK agent: git repositories with submodules as a knowledge base) — `agent/repo_assistant/`, stage 1 of 6 done (local, public repositories)
+- [ ] Repository assistant (a second ADK agent: git repositories with submodules as a knowledge base) — `agent/repo_assistant/`, stages 1-2 of 6 done (local; public and private repositories, tested against GitLab in Docker)

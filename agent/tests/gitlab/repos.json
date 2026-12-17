@@ -1,0 +1,8 @@
+[
+  {
+    "name": "shop-app",
+    "url": "http://localhost:8939/demo/shop-app.git",
+    "description": "Private test project on the local GitLab; its pricing rules come from a private submodule (vendor/pricing-lib).",
+    "token_env": "GITLAB_READER_TOKEN"
+  }
+]
