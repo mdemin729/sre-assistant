@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# Deploys the ADK Slack bot to Cloud Run. Idempotent.
+#
+# STANDING CHARGE: Socket Mode is a connection the bot keeps open, so one instance runs
+# all the time with its CPU always allocated (1 vCPU, 1 GiB: about 1.7 USD per day).
+# Stop paying:  gcloud run services delete slack-bot --region us-central1
+#
+# Needs the tokens in Secret Manager first: scripts/50-slack-bot-secrets.sh
+# The service has no public entry: no unauthenticated access and internal ingress only.
+# It only makes outbound calls (Slack, Gemini, BigQuery, git hosts).
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+source "${SCRIPT_DIR}/env.sh"
+
+SERVICE="slack-bot"
+RUN_SA="slack-bot"
+RUN_SA_EMAIL="${RUN_SA}@${PROJECT_ID}.iam.gserviceaccount.com"
+MEMBER="serviceAccount:${RUN_SA_EMAIL}"
+ROLE_ID="geminiCaller"
+
+gcloud services enable run.googleapis.com cloudbuild.googleapis.com secretmanager.googleapis.com \
+  aiplatform.googleapis.com bigquery.googleapis.com --project "${PROJECT_ID}" >/dev/null
+
+bash "${SCRIPT_DIR}/05-setup-build-sa.sh"
+BUILD_SA_EMAIL="run-builder@${PROJECT_ID}.iam.gserviceaccount.com"
+
+if ! gcloud iam service-accounts describe "${RUN_SA_EMAIL}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
+  gcloud iam service-accounts create "${RUN_SA}" --project="${PROJECT_ID}" \
+    --display-name="Slack bot runtime (calls Gemini, reads BigQuery, reads its two secrets)"
+  sleep 15  # a new service account takes a few seconds to become usable
+fi
+
+# Calling a Gemini model needs one permission. roles/aiplatform.user would also allow
+# creating agents, endpoints, datasets and more, so a custom role is used instead.
+if gcloud iam roles describe "${ROLE_ID}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
+  gcloud iam roles update "${ROLE_ID}" --project="${PROJECT_ID}" \
+    --permissions="aiplatform.endpoints.predict" --quiet >/dev/null
+else
+  gcloud iam roles create "${ROLE_ID}" --project="${PROJECT_ID}" \
+    --title="Gemini caller" --description="Call models, nothing else" \
+    --permissions="aiplatform.endpoints.predict" --stage=GA --quiet >/dev/null
+fi
+gcloud projects add-iam-policy-binding "${PROJECT_ID}" --member="${MEMBER}" \
+  --role="projects/${PROJECT_ID}/roles/${ROLE_ID}" --condition=None --quiet >/dev/null
+# Run query jobs (billed to this project). The demo dataset itself is public.
+gcloud projects add-iam-policy-binding "${PROJECT_ID}" --member="${MEMBER}" \
+  --role="roles/bigquery.jobUser" --condition=None --quiet >/dev/null
+# Read its own two secrets, and no others.
+for secret in slack-bot-app-token slack-bot-bot-token; do
+  gcloud secrets add-iam-policy-binding "${secret}" --project="${PROJECT_ID}" --member="${MEMBER}" \
+    --role="roles/secretmanager.secretAccessor" --quiet >/dev/null
+done
+echo ">> ${RUN_SA_EMAIL}: geminiCaller, bigquery.jobUser, secretAccessor on its two secrets"
+
+gcloud run deploy "${SERVICE}" \
+  --project="${PROJECT_ID}" --region="${REGION}" \
+  --source="${SCRIPT_DIR}/../agent" \
+  --service-account="${RUN_SA_EMAIL}" \
+  --build-service-account="projects/${PROJECT_ID}/serviceAccounts/${BUILD_SA_EMAIL}" \
+  --no-allow-unauthenticated --ingress=internal \
+  --cpu=1 --memory=1Gi \
+  --min-instances=1 --max-instances=1 --no-cpu-throttling \
+  --set-env-vars="GOOGLE_GENAI_USE_ENTERPRISE=true,GOOGLE_CLOUD_PROJECT=${PROJECT_ID},GOOGLE_CLOUD_LOCATION=${REGION}" \
+  --set-secrets="SLACK_APP_TOKEN=slack-bot-app-token:latest,SLACK_BOT_TOKEN=slack-bot-bot-token:latest" \
+  --quiet
+
+echo ">> deployed. Logs: gcloud run services logs read ${SERVICE} --region ${REGION} --limit 30"

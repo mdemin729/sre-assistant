@@ -1,0 +1,8 @@
+# What `gcloud run deploy --source agent` must not upload.
+.venv/
+.repo-cache/
+.adk/
+__pycache__/
+*.pyc
+.env
+tests/

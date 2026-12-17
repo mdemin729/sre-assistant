@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Stores the two Slack tokens of the ADK Slack bot in Secret Manager.
 #
-# Run it yourself in an interactive terminal (from PowerShell: scripts\sh scripts/50-slack-bot-secrets.sh).
+# Run it yourself in an interactive terminal (from PowerShell: scripts\sh 50-slack-bot-secrets.sh).
 # It asks for the tokens (input is not echoed) and adds each as a new version of its
 # secret. Nothing is written to a file, printed, or kept in shell history. Press Enter
 # to keep a token as it is.

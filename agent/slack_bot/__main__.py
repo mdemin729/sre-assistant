@@ -107,9 +107,27 @@ class Bot:
         return answer.strip() or "I have no answer to that."
 
 
+async def serve_health(port: int) -> None:
+    """Answers 200 to any HTTP request.
+
+    The bot needs no inbound port, but a Cloud Run service is only considered started
+    once it listens on $PORT. This is that listener and nothing else.
+    """
+
+    async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        await reader.readline()
+        writer.write(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok")
+        await writer.drain()
+        writer.close()
+
+    await asyncio.start_server(handle, "0.0.0.0", port)  # noqa: S104 - inside a private container
+
+
 async def main() -> None:
     logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)  # it logs every request URL otherwise
+    if os.environ.get("PORT"):  # set by Cloud Run
+        await serve_health(int(os.environ["PORT"]))
     slack = SlackClient(secrets.load("SLACK_APP_TOKEN"), secrets.load("SLACK_BOT_TOKEN"))
     bot = Bot(slack)
     identity = await slack.whoami()

@@ -56,10 +56,48 @@ uv run --directory agent python -m slack_bot
 
 A plain Python process; it needs `git` and `gcloud auth application-default login`.
 
+## Run in Google Cloud
+
+```bash
+bash scripts/51-deploy-slack-bot.sh
+gcloud run services logs read slack-bot --region us-central1 --limit 30
+```
+
+A Cloud Run service `slack-bot` with one instance that is always on (Socket Mode is a
+connection the bot holds open): `--min-instances=1 --max-instances=1
+--no-cpu-throttling`, 1 vCPU, 1 GiB. It has no public entry (`--no-allow-unauthenticated`,
+internal ingress) and only makes outbound calls. The image is `agent/Dockerfile`: Python,
+`git`, ADK and the three packages.
+
+**Cost:** about 1.7 USD per day for the instance (instance-based billing: 1 vCPU and
+1 GiB around the clock), plus model calls and BigQuery queries. Stop paying:
+
+```bash
+gcloud run services delete slack-bot --region us-central1
+```
+
+The service account `slack-bot@` may call Gemini, run BigQuery jobs and read its two
+secrets (`docs/IAM.md`).
+
+Run the bot in one place at a time: with a local copy also connected, Slack gives each
+message to one of the two.
+
 ## State
 
 | Stage | What | State |
 |---|---|---|
-| 1 | Slack bot process on ADK | written; not yet run against Slack |
-| 2 | Coordinator with the repository assistant and the BigQuery analyst | done, tested without Slack |
-| 3 | Always-on deployment to Cloud Run (Socket Mode needs a running instance) | |
+| 1 | Slack bot process on ADK | done: answers direct messages in Slack |
+| 2 | Coordinator with the repository assistant and the BigQuery analyst | done: both kinds of questions answered in Slack |
+| 3 | Always-on deployment to Cloud Run | done: deployed, answers in Slack |
+
+## Known limits
+
+- Sessions are in memory: a restart or a new revision forgets the dialogues.
+- The repositories are cloned into the container's file system, which on Cloud Run is
+  memory, and are cloned again after every restart. Fine for the two small demo
+  repositories; see the plan in `agent/repo_assistant/README.md` for more.
+- Private repositories are not configured in the cloud (no token secret is mounted).
+- A mention in a channel was not tested, only direct messages.
+- Answer quality is the model's: in one test the repository answer listed a URI scheme
+  ("buffered") that the cited file does not register. The citations make this checkable.
+- One instance: a second one would open a second socket and nothing coordinates them.
