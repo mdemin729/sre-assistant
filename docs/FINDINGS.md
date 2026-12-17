@@ -355,3 +355,26 @@ Details and links: `docs/TOUR.md`. The findings that matter:
    transport-level failures (401) are opaque.
 9. **Console gaps:** Security tab "Not available for this agent", Topology greyed out.
 10. Prices were verified in stage 8 (see the summary at the top).
+
+## Repository assistant — stage 0 (docs read on 2026-12-16)
+
+Where a git-backed agent can keep several gigabytes of clones:
+
+1. **Cloud Run's container file system is memory.** "It is an in-memory file system, so
+   writing to it uses the instance's memory", nothing persists when the instance stops,
+   and the size cannot be capped (container contract). The memory limit is 32 GiB per
+   instance. So clones kept in the container cost RAM and are lost on scale-to-zero.
+2. **No disk-backed ephemeral volume for services** was found in the docs: the volume
+   types are in-memory, Cloud Storage and NFS.
+3. **Cloud Storage volume (FUSE)**: no file locking, "not a fully POSIX-compliant file
+   system", speed bound by network. Not a place to run `git` in; fine as a store of
+   snapshots that an instance copies to its own file system.
+4. **NFS volume (Filestore)**: supported, mounted without locking, needs a VPC, has a
+   standing charge. Kept for the "many gigabytes" stage.
+5. **ADK on Cloud Run**: `adk deploy cloud_run`, or a FastAPI app from
+   `get_fast_api_app` with a Dockerfile (needed here: the image must contain `git`).
+   `--session_service_uri agentengine://<id>` keeps sessions in Agent Platform; without
+   it sessions are in memory and are lost with the instance.
+6. **git drops `-c key=value` settings when it clones a submodule** (found while
+   building, not in the Google docs): the settings that must also hold for submodules
+   are passed through `GIT_CONFIG_GLOBAL` and `GIT_ALLOW_PROTOCOL` instead.

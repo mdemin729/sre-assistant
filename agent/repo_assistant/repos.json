@@ -1,0 +1,12 @@
+[
+  {
+    "name": "adk-python",
+    "url": "https://github.com/google/adk-python.git",
+    "description": "Google Agent Development Kit (ADK) for Python: the framework this agent is built with."
+  },
+  {
+    "name": "submodule-example",
+    "url": "https://github.com/githubtraining/example-dependency.git",
+    "description": "A tiny project that pulls in a JavaScript dependency as a git submodule (directory js/)."
+  }
+]

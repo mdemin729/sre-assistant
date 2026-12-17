@@ -18,3 +18,6 @@ __pycache__/
 *.log
 
 .deploy-tmp/
+
+# Clones of the repository assistant (agent/repo_assistant)
+.repo-cache/
