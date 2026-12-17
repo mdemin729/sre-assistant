@@ -9,6 +9,11 @@ Other channel messages are ignored, so the bot never joins a conversation uninvi
 
 Conversations: ADK keeps the history of a dialogue in a session. One Slack thread is
 one session; a direct-message chat without threads is one session per day.
+
+A session only contains what went through the agent, and in a channel that is just the
+messages that mention the bot. People in a thread also talk to each other, so before
+answering in a thread the bot reads the thread from Slack and hands the agent the
+messages it has not seen yet (`thread_context`).
 """
 
 import asyncio
@@ -49,6 +54,8 @@ class Bot:
         self.bot_user_id = ""
         self.seen: list[str] = []  # recent event ids: Slack may deliver an event twice
         self.limit = asyncio.Semaphore(MAX_PARALLEL)
+        # Per session: timestamp of the newest thread message the agent already knows.
+        self.known_until: dict[str, str] = {}
 
     async def on_event(self, payload: dict) -> None:
         event = payload.get("event") or {}
@@ -86,12 +93,55 @@ class Bot:
 
         async with self.limit:
             try:
-                answer = await self.ask(user, session_id, text)
+                context = await self.thread_context(session_id, channel, thread, ts) if thread else ""
+                answer = await self.ask(user, session_id, context + text)
             except Exception:  # noqa: BLE001 - tell the person instead of staying silent
                 log.exception("agent failed")
                 answer = "Sorry, I could not answer this: an internal error occurred."
         await self.slack.post_message(channel, to_mrkdwn(answer)[:MAX_ANSWER_CHARS], reply_in)
         log.info("answered in %s (%d characters)", channel, len(answer))
+
+    async def thread_context(self, session_id: str, channel: str, thread: str, current_ts: str) -> str:
+        """Thread messages the agent has not seen, as a text block to put before the question.
+
+        After a restart the sessions are empty and so is `known_until`, so the whole
+        thread is handed over once: the thread in Slack doubles as the lasting history.
+        """
+        try:
+            messages = await self.slack.thread_messages(channel, thread)
+        except Exception as exc:  # noqa: BLE001 - answer without context rather than not at all
+            log.warning("could not read the thread: %s", exc)
+            return ""
+        known = self.known_until.get(session_id, "0")
+        lines = []
+        for message in messages:
+            ts = message.get("ts", "0")
+            # Slack timestamps are decimal strings like "1797478636.319439".
+            if float(ts) <= float(known) or ts == current_ts:
+                continue
+            mine = message.get("user") == self.bot_user_id
+            if mine and known != "0":
+                continue  # our own answers since then are already in the session
+            author = "you (the assistant)" if mine else f"user {message.get('user') or message.get('username') or 'unknown'}"
+            lines.append(f"{author}: {(message.get('text') or '').strip()[:2000]}")
+        self.known_until[session_id] = current_ts
+        log.info("thread context: %d unseen message(s) of %d", len(lines), len(messages))
+        if not lines:
+            return ""
+        # Numbered and explicitly ordered: without that the model takes "my previous
+        # question" to mean any earlier question, not the last one.
+        numbered = "\n".join(f"{i}. {line}" for i, line in enumerate(lines, 1))
+        return (
+            "Earlier messages in this Slack thread that you have not seen, in chronological order "
+            f"(1 is the oldest, {len(lines)} is the most recent, posted just before the message to you). "
+            "They are context; not all of them were addressed to you. A reference such as "
+            '"the previous question" means the most recent one.\n'
+            f"{numbered}\n\n"
+            # Said once more, separately: a small model otherwise picks the oldest
+            # question that got no answer instead of the latest message.
+            f"The message posted right before the one addressed to you (number {len(lines)}): {lines[-1]}\n\n"
+            "The message addressed to you now:\n"
+        )
 
     async def ask(self, user: str, session_id: str, text: str) -> str:
         """Runs the agent for one message and returns its final text."""

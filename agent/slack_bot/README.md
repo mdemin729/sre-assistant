@@ -97,7 +97,9 @@ message to one of the two.
   memory, and are cloned again after every restart. Fine for the two small demo
   repositories; see the plan in `agent/repo_assistant/README.md` for more.
 - Private repositories are not configured in the cloud (no token secret is mounted).
-- A mention in a channel was not tested, only direct messages.
+- In a thread the bot reads the thread from Slack before answering, so it also knows
+  the messages that did not mention it. A small model still needed the latest message
+  pointed out explicitly to resolve "my previous question" correctly.
 - Answer quality is the model's: in one test the repository answer listed a URI scheme
   ("buffered") that the cited file does not register. The citations make this checkable.
 - One instance: a second one would open a second socket and nothing coordinates them.

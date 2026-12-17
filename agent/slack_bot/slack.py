@@ -53,6 +53,19 @@ class SlackClient:
             payload["thread_ts"] = thread_ts
         await self._call("chat.postMessage", self._bot_token, payload)
 
+    async def thread_messages(self, channel: str, thread_ts: str, limit: int = 50) -> list[dict]:
+        """All messages of a thread, oldest first (needs the *:history scopes)."""
+        # This method takes form fields, not a JSON body, unlike the posting methods.
+        response = await self._http.post(
+            API + "conversations.replies",
+            headers={"Authorization": f"Bearer {self._bot_token}"},
+            data={"channel": channel, "ts": thread_ts, "limit": str(limit)},
+        )
+        data = response.json()
+        if not data.get("ok"):
+            raise SlackError(f"conversations.replies: {data.get('error')}")
+        return data.get("messages", [])
+
     async def add_reaction(self, channel: str, ts: str, emoji: str) -> None:
         await self._call("reactions.add", self._bot_token, {"channel": channel, "timestamp": ts, "name": emoji})
 
