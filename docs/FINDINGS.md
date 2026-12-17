@@ -424,3 +424,8 @@ had to add its own code:
    and gives no hook for system packages, so `GitRepositoryToolset` cannot run there.
    Not tried in the cloud; concluded from the template. Agents that use it go to Cloud
    Run with their own Dockerfile (`agent/Dockerfile`).
+10. **`SequentialAgent`, `ParallelAgent` and `LoopAgent` are deprecated in favour of
+    `Workflow`** (`from google.adk import Workflow`; marked `@deprecated` in the package).
+    `agent/examples/pipeline` uses `Workflow(edges=[("START", a), (a, b)])`; `output_key`
+    and `{key}` placeholders work between its LLM-agent nodes as before. The package
+    notes one gap: a `Workflow` cannot yet be a sub-agent of an `LlmAgent`.

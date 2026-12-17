@@ -363,20 +363,27 @@ root_agent = coordinator(
 ### 5. A fixed pipeline instead of a coordinator
 
 A coordinator lets the model decide whom to call. When the order is known, fix it in
-code with ADK's `SequentialAgent`. The factories return ordinary ADK agents, so ADK's
-own fields still apply: `output_key` stores an agent's answer in the session state, and
-`{findings}` in the next instruction is replaced by it.
+code with ADK's `Workflow`: a graph of nodes given as a list of edges. The factories
+return ordinary ADK agents, so ADK's own fields still apply: `output_key` stores an
+agent's answer in the session state, and `{findings}` in the next instruction is
+replaced by it.
 
 ```python
+from google.adk import Workflow
+
 researcher = repository_expert(repositories, name="researcher",
-                               extra_instruction="Report the facts as a list, each with its repository/path:line.")
+                               extra_instruction="Start with one line that restates the question. Then report the facts ...")
 researcher.output_key = "findings"
 
 writer = Agent(name="writer", model=gemini(),
-               instruction="Write a short onboarding note. Use only these findings:\n\n{findings}\n")
+               instruction="Write a short onboarding note. Answer the question using only these facts:\n\n{findings}\n")
 
-root_agent = SequentialAgent(name="pipeline", sub_agents=[researcher, writer])
+root_agent = Workflow(name="pipeline", edges=[("START", researcher), (researcher, writer)])
 ```
+
+The researcher restates the question in its report, so the writer needs nothing but
+the report. `SequentialAgent`, the older way to write the same pipeline, is deprecated
+in favour of `Workflow` and is not used here.
 
 ### 6. A coordinator of coordinators
 
