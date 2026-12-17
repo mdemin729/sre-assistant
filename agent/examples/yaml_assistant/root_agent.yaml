@@ -1,7 +1,8 @@
 # The same repository assistant, defined without Python: ADK's Agent Config (YAML).
 # A component from adk_components is referenced by its import path; `args` are the
 # settings that the Python constructor takes.
-#   cd agent && uv run adk web examples      (choose yaml_assistant)
+#   cd agent && PYTHONPATH=. uv run adk run examples/yaml_assistant "Which file defines sayTime?"
+# Not in `adk web`: its loader refuses `args` for every toolset but ADK's own MCP toolset.
 name: yaml_assistant
 # The model as configured by the library (global endpoint); a plain `model: <name>`
 # line would call the model in GOOGLE_CLOUD_LOCATION, where this one is not served.

@@ -11,7 +11,7 @@ by which script.
 | `web-chat@…` (service account) | `projects/sre-agent-517521/roles/sreAgentInvoker` (custom: `aiplatform.reasoningEngines.get`, `aiplatform.reasoningEngines.query`) | the `sre-assistant` agent resource only (not the project) | Runtime identity of the web chat. It may read and query this one agent; it cannot call models, read logs, or touch other agents. Sessions are created through the agent (`:query`), so no session role is needed. | `30-deploy-web.sh` |
 | `slack-bot@…` (service account) | `projects/sre-agent-517521/roles/geminiCaller` (custom: `aiplatform.endpoints.predict`) | project | Runtime identity of the ADK Slack bot. Calling Gemini needs this one permission; `roles/aiplatform.user` would also allow creating agents, endpoints and datasets. | `51-deploy-slack-bot.sh` |
 | `slack-bot@…` (service account) | `roles/bigquery.jobUser` | project | The BigQuery analyst runs query jobs, billed to this project. The demo dataset is public, so no data role is needed. The toolset itself refuses anything but SELECT and caps a query at 2 GB. | `51-deploy-slack-bot.sh` |
-| `slack-bot@…` (service account) | `roles/secretmanager.secretAccessor` | the secrets `slack-bot-app-token` and `slack-bot-bot-token` only | Cloud Run fills the bot's two Slack tokens from these secrets at start. | `51-deploy-slack-bot.sh` |
+| `slack-bot@…` (service account) | `roles/secretmanager.secretAccessor` | the secrets `slack-bot-app-token` and `slack-bot-bot-token` only | The bot reads its two Slack tokens from these secrets at start, by the names given in `agent/slack_bot/__main__.py`. | `51-deploy-slack-bot.sh` |
 
 Humans opening the web chat need `roles/run.invoker` on the `web` Cloud Run service
 (a project owner already has it). Not granted by the scripts.
@@ -29,6 +29,15 @@ Principal (read from the resource's `spec.effectiveIdentity`, not a service acco
 | `roles/aiplatform.agentDefaultAccess`, `roles/aiplatform.agentContextEditor` | — | Not granted by us: every agent identity has them by default (its own logging, metrics, model access, sessions, memories). Stage 5 relies on `agentContextEditor` for Memory Bank reads and writes; nothing extra granted. | — |
 
 The agent has no role that allows changing anything in the project.
+
+### The component-library example agent (Agent Identity)
+
+`example-data-analyst` in Agent Runtime (`agent/examples/data_analyst`); the principal
+is read from the resource in the same way.
+
+| Role | Scope | Why | Script |
+|---|---|---|---|
+| `roles/bigquery.jobUser` | project | The BigQuery analyst runs query jobs, billed to this project. The demo dataset is public; the toolset refuses anything but SELECT and caps a query at 1 GB. | `52-deploy-example-agent.sh` |
 
 ## What the human running the scripts needs
 

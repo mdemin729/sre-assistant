@@ -400,7 +400,11 @@ had to add its own code:
    needs Premium/Ultimate with Duo). Nothing clones a repository for local search.
 5. **Agent Config (YAML) can reference a custom toolset** by import path with free-form
    `args`; ADK calls the class's `from_config`. Verified with
-   `agent/examples/yaml_assistant`. A plain `model: gemini-3.5-flash-lite` line failed
+   `agent/examples/yaml_assistant` through `adk run`. **`adk web` refuses it**: with the
+   web UI on, the loader blocks the `args` key for every tool except ADK's MCP toolset
+   (`_BLOCKED_YAML_KEYS` in `config_agent_utils.py`, switched on in `cli/fast_api.py`),
+   "because it can execute arbitrary code". So a custom toolset in YAML is a
+   command-line option only. A plain `model: gemini-3.5-flash-lite` line failed
    there while `model_code` pointing at a model object configured for the `global`
    endpoint worked; the cause (most likely the region taken from
    `GOOGLE_CLOUD_LOCATION`) was not examined further.
@@ -409,3 +413,14 @@ had to add its own code:
    a library of in-code components, and the docs give no convention for packaging one.
 7. **`Runner(plugins=...)` is deprecated** in favour of `App(plugins=[...])`; the library
    does not use plugins yet.
+8. **A library that is a sibling folder reaches Agent Runtime through `--extra_packages`**
+   (`adk deploy agent_engine --extra_packages=adk_components <agent folder>`): a folder
+   with an `__init__.py` is copied to `/app/<name>` and `/app` is put on `PYTHONPATH`.
+   Verified with `agent/examples/data_analyst` (`scripts/52-deploy-example-agent.sh`):
+   the deployed agent answered a BigQuery question. Without the flag only the agent's
+   own folder is uploaded.
+9. **The Agent Runtime image has no `git`**: the CLI generates the Dockerfile from
+   `python:<version>-slim` (read in `google/adk/cli/deployers/_dockerfile_template.py`)
+   and gives no hook for system packages, so `GitRepositoryToolset` cannot run there.
+   Not tried in the cloud; concluded from the template. Agents that use it go to Cloud
+   Run with their own Dockerfile (`agent/Dockerfile`).

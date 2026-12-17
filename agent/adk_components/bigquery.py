@@ -71,6 +71,9 @@ def bigquery_analyst(
     if not dataset_id:
         raise ValueError(f"dataset must be 'project.dataset', got '{dataset}'")
     what = f" ({about})" if about else ""
+    # Queries run in this project, the data may live in another. The model is told
+    # which is which; otherwise it first tries to run the query in the data project.
+    job_project = compute_project or os.environ.get("GOOGLE_CLOUD_PROJECT") or google.auth.default()[1]
     instruction = f"""\
 You answer questions with data from the BigQuery dataset `{dataset}`{what}.
 
@@ -80,8 +83,10 @@ How to work:
 1. Do not guess table or column names. Call `list_table_ids` (project_id
    "{data_project}", dataset_id "{dataset_id}") and `get_table_info` for the tables
    you need before writing SQL.
-2. Run the query with `execute_sql`. Always write full table names:
-   `{dataset}.<table>`. Aggregate in SQL and keep results small (LIMIT 20).
+2. Run the query with `execute_sql`, passing project_id "{job_project}" (queries run
+   in that project; "{data_project}" appears only inside table names). Always write
+   full table names: `{dataset}.<table>`. Aggregate in SQL and keep results small
+   (LIMIT 20).
 3. If a query fails, read the error, fix the SQL and try again.
 
 How to answer:

@@ -1,6 +1,6 @@
 """Slack assistant: the agent behind the Slack bot.
 
-A flow assembled from `adk_components` (see agent/adk_components/README.md):
+A flow assembled from `adk_components` (see agent/README.md):
 
     coordinator
       |- repository_expert  - the knowledge base: git repositories

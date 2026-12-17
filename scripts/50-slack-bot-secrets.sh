@@ -10,8 +10,8 @@
 #   app-level token  xapp-...  Basic Information -> App-Level Tokens (scope connections:write)
 #   bot token        xoxb-...  OAuth & Permissions -> Bot User OAuth Token
 #
-# The bot reads them at start: locally with your gcloud login, in Cloud Run as
-# environment variables filled from these secrets.
+# The bot reads them by name at start (adk_components.Secret): locally with your
+# gcloud login, in Cloud Run with the service account of the service.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 

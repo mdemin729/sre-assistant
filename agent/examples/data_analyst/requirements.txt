@@ -1,0 +1,6 @@
+# Installed into the agent container in Agent Runtime (adk deploy picks this file up).
+# Keep the ADK version in sync with agent/pyproject.toml / uv.lock.
+google-adk==2.16.1
+google-cloud-agentplatform>=2.2
+google-cloud-bigquery>=3
+google-cloud-secret-manager>=2

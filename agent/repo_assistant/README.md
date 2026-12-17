@@ -9,7 +9,7 @@ Stages 1 and 2 of the plan below: it runs locally and reads public and private r
 ## How it works
 
 The agent is a composition of two components of the library in
-[`agent/adk_components`](../adk_components/README.md); `agent.py` here is ten lines.
+[`agent/adk_components`](../README.md); `agent.py` here is ten lines.
 
 - `repos.json` holds the settings of the `GitRepositoryToolset` component:
   `repositories` (`name`, `url` over HTTPS, optional `ref` — branch or tag — and

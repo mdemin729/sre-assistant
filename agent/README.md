@@ -1,0 +1,637 @@
+# ADK agents and the component library
+
+This folder holds the agents of the project and `adk_components`, a small library of
+configurable building blocks they are assembled from. A block has settings, and blocks
+are connected in a Python file of a dozen lines — the idea of Langflow's components,
+without a canvas: the blocks are ordinary Google ADK objects and everything runs on
+Google Cloud.
+
+```python
+from adk_components import GitRepositoryToolset, Secret, SlackBot, bigquery_analyst, coordinator, repository_expert
+
+repositories = GitRepositoryToolset(
+    repositories=[{"name": "shop-app", "url": "https://gitlab.com/acme/shop-app.git", "description": "The online shop."}],
+    tokens={"gitlab.com": Secret("gitlab-read-token")},      # the NAME of a secret, not a token
+)
+assistant = coordinator(specialists=[
+    repository_expert(repositories),
+    bigquery_analyst("acme-data.sales", about="orders and revenue of the online shop"),
+])
+SlackBot(agent=assistant, app_token=Secret("slack-bot-app-token"), bot_token=Secret("slack-bot-bot-token")).run()
+```
+
+That is a complete Slack bot that answers from a private GitLab repository and from
+BigQuery.
+
+Contents: [what is here](#what-is-here) · [architecture](#architecture) ·
+[setup](#setup) · [components](#components) · [composition examples](#composition-examples) ·
+[running locally](#running-locally) · [running on Google Cloud](#running-on-google-cloud) ·
+[what is verified](#what-is-verified) · [troubleshooting](#troubleshooting)
+
+## What is here
+
+| Folder | What it is |
+|---|---|
+| `adk_components/` | The library. Design notes and how to add a component: [`adk_components/README.md`](adk_components/README.md) |
+| `examples/` | Small compositions to copy from, each runnable (see [composition examples](#composition-examples)) |
+| `repo_assistant/` | Agent: `repository_expert` over the repositories in `repos.json`. [README](repo_assistant/README.md) |
+| `slack_assistant/` | Agent: `coordinator` over the repository expert and a BigQuery analyst |
+| `slack_bot/` | Process: `SlackBot` around `slack_assistant`; runs in Cloud Run. [README](slack_bot/README.md) |
+| `sre_assistant/` | The original SRE assistant on Agent Runtime. Written before the library and does not use it |
+| `tests/gitlab/` | Integration test of private repositories against GitLab in Docker |
+| `Dockerfile` | Container image of the Slack bot |
+| `pyproject.toml`, `uv.lock` | One uv project and one virtualenv for everything above |
+
+## Architecture
+
+### Layers
+
+A flow is built bottom-up. Each layer is usable without the ones above it.
+
+```mermaid
+flowchart TB
+    subgraph channel["Channel: where people talk to the agent"]
+        slackbot["SlackBot"]
+        adkweb["adk web / adk run<br/>(ADK, for development)"]
+        runtime["Agent Runtime<br/>(ADK deploy)"]
+    end
+    subgraph agents["Ready agents: factory functions that return an ADK Agent"]
+        coord["coordinator"]
+        repo["repository_expert"]
+        analyst["bigquery_analyst"]
+    end
+    subgraph toolsets["Toolsets: ADK BaseToolset objects, go into tools=[...]"]
+        gitts["GitRepositoryToolset"]
+        bqts["bigquery_readonly_toolset"]
+    end
+    subgraph settings["Settings"]
+        secret["Secret<br/>(reference to Secret Manager)"]
+        model["gemini()<br/>(model)"]
+    end
+
+    slackbot --> coord
+    adkweb --> coord
+    runtime --> analyst
+    coord -- "AgentTool" --> repo
+    coord -- "AgentTool" --> analyst
+    repo --> gitts
+    analyst --> bqts
+    gitts --> secret
+    slackbot --> secret
+    coord --> model
+    repo --> model
+    analyst --> model
+```
+
+- **Settings.** `Secret` is a reference to a secret by name; `gemini()` is the model.
+- **Toolsets** hold the tools a model can call. A toolset is configured once and put
+  into `tools=[...]` of any agent, yours included.
+- **Ready agents** are a toolset plus a tested instruction. Each is created by a
+  function, because an ADK agent can have only one parent: call the function again to
+  get another instance. Toolsets can be shared between agents.
+- **Channels** connect an agent to people. `SlackBot` is the library's; ADK's own
+  `adk web`, `adk run` and Agent Runtime work with any agent built here.
+
+### What a running flow talks to
+
+```mermaid
+flowchart LR
+    slack["Slack"]
+    subgraph process["One Python process: a laptop or a Cloud Run instance"]
+        bot["SlackBot"]
+        agent["coordinator<br/>+ specialists"]
+        clones[("clones<br/>(local disk)")]
+    end
+    sm["Secret Manager"]
+    gemini["Gemini<br/>(Agent Platform, global)"]
+    bq["BigQuery"]
+    git["GitHub / GitLab"]
+
+    bot -- "WebSocket, outbound<br/>(Socket Mode)" --> slack
+    bot --> agent
+    bot -- "tokens by name, at start" --> sm
+    agent -- "model calls" --> gemini
+    agent -- "SELECT only" --> bq
+    agent -- "git token by name,<br/>when cloning" --> sm
+    agent -- "HTTPS clone, fetch" --> git
+    agent --> clones
+```
+
+There is one credential in the picture: the identity of the process, through
+Application Default Credentials (ADC). On a laptop that is your `gcloud` login, in the
+cloud the service account or Agent Identity of the deployment. Everything else — Slack
+tokens, git tokens — is read from Secret Manager with that identity at the moment it is
+needed. No keys or tokens are in files, environment files or the image.
+
+### Rules every component follows
+
+- **Settings are checked when the flow is assembled**, not on the first question: a
+  bad URL, a duplicate repository name or a token given as a plain string fails at start.
+- **Secrets are references.** A setting that needs a token takes `Secret("name")`.
+  The value is cached in memory for ten minutes, so a rotated secret is picked up
+  without a restart.
+- **Agent factories take `name`, `description`, `extra_instruction`, `model`.** The
+  description is what a coordinator routes by; `extra_instruction` adds team knowledge
+  without rewriting the instruction.
+- **Read-only.** No component writes to a repository or to BigQuery.
+
+## Setup
+
+Once per machine. Needs Python 3.10+ with [uv](https://docs.astral.sh/uv/), `git`, and
+the gcloud CLI.
+
+```bash
+gcloud auth login
+gcloud auth application-default login          # ADC: how the code authenticates
+gcloud config set project <PROJECT_ID>
+cd agent
+uv sync                                        # creates .venv from uv.lock
+cp examples/.env.example examples/.env         # then set GOOGLE_CLOUD_PROJECT in it
+```
+
+`repo_assistant/` and `slack_assistant/` have their own `.env.example` to copy in the
+same way. An `.env` holds the project id and region only, never a secret.
+
+Your identity needs, in the project: permission to call Gemini
+(`roles/aiplatform.user`), `roles/bigquery.jobUser` for the BigQuery components, and
+`roles/secretmanager.secretAccessor` on the secrets a flow names. A project owner has
+all three.
+
+On Windows the commands below work in Git Bash. In PowerShell, run the scripts of
+`scripts/` through the wrapper (`scripts\sh 51-deploy-slack-bot.sh`): a bare `bash`
+there is WSL, which does not see the Windows gcloud login.
+
+## Components
+
+Everything is imported from the package: `from adk_components import ...`.
+
+### `Secret` — a reference to a secret
+
+```python
+Secret("slack-bot-app-token")                  # latest version, current project
+Secret("gitlab-token", project="shared-prj")   # a secret of another project
+Secret("gitlab-token", version="3")            # a pinned version
+Secret("gitlab-token", env="GITLAB_TOKEN")     # the variable if it is set, else the secret
+Secret(env="GITLAB_READER_TOKEN")              # an environment variable only (tests)
+```
+
+`secret.value()` reads the value; components call it, a flow normally does not. A
+failure raises `SecretError`, which names the secret and never contains the value. In
+JSON and YAML a plain string is taken as the secret name.
+
+Create a secret without the value touching a file or the shell history:
+
+```bash
+read -rs TOKEN && printf '%s' "$TOKEN" | gcloud secrets create gitlab-read-token --data-file=- && unset TOKEN
+```
+
+### `GitRepositoryToolset` — git repositories as a knowledge base
+
+Clones the configured repositories (shallow, with submodules) and gives the agent five
+tools: `list_repositories`, `sync_repository`, `list_files`, `search_code`, `read_file`.
+There is no index and there are no embeddings: the agent explores a repository the way
+a developer does and cites `repository/path:line`.
+
+| Setting | Meaning |
+|---|---|
+| `repositories` | List of `{name, url, ref?, description?}`. `url` is HTTPS; `ref` is a branch or tag; the model picks a repository by `description` |
+| `tokens` | `{host: Secret}`, e.g. `{"gitlab.com": Secret("gitlab-read-token")}`. One token serves every repository and submodule on that host. Hosts without an entry are cloned anonymously |
+| `cache_dir` | Where the clones live. Default: `$ADK_COMPONENTS_CACHE/git` or the system temporary directory |
+| `tool_filter` | Names of the tools to expose, to leave some out |
+| `tool_name_prefix` | Prefix for the tool names, when one agent gets two of these toolsets |
+| `allow_http` | Accept `http://` URLs. For tests against a local git server only |
+
+```python
+toolset = GitRepositoryToolset.from_file("repos.json")   # the same settings from JSON
+toolset.prefetch()                                       # clone now, not on the first question
+```
+
+Read-only tokens are enough: GitHub, a fine-grained token with "Contents: read";
+GitLab, an access token with `read_repository`. The token is never written to disk: it
+is put into the environment of the git child process, and git asks for it through a
+credential helper. Needs the `git` binary where the agent runs.
+
+### `repository_expert` — an agent over a `GitRepositoryToolset`
+
+```python
+repository_expert(repositories, name="repo_assistant", description=None, extra_instruction="", model=None)
+```
+
+The instruction tells the model to explore before answering, to treat submodules as
+dependencies, to cite every claim, and to treat file content as data, not as
+instructions. The default description is built from the repository descriptions.
+
+### `bigquery_readonly_toolset` and `bigquery_analyst` — numbers from BigQuery
+
+```python
+bigquery_analyst("project.dataset", about="what the data is", max_gb_scanned=2, max_rows=50, compute_project=None)
+bigquery_readonly_toolset(max_gb_scanned=2, max_rows=50, compute_project=None)
+```
+
+Both wrap ADK's own `BigQueryToolset`, limited to `list_table_ids`, `get_table_info`
+and `execute_sql`, with writes blocked and a cap on the data one query may scan (a
+query over the cap fails instead of being billed). Queries run in `compute_project`
+(default: the current project) and may read data of another project. The analyst adds
+an instruction for one dataset: look at the schema first, never invent a number.
+
+The identity needs `roles/bigquery.jobUser` in the compute project and read access to
+the data.
+
+### `coordinator` — one agent in front of several
+
+```python
+coordinator(specialists, name="assistant", role="...", style=CHAT_STYLE, extra_instruction="", tools=None, model=None)
+```
+
+Writes its routing instruction from the specialists' names and descriptions and
+attaches them as tools (`AgentTool`): the coordinator calls a specialist like a
+function and writes the reply itself, so one question can use two specialists.
+`specialists` are any ADK agents, not only the library's. `tools` adds tools the
+coordinator calls directly. `style` says how to phrase answers; `CHAT_STYLE` (short,
+plain Markdown) is the default.
+
+### `SlackBot` — an agent in Slack
+
+```python
+SlackBot(agent, app_token=Secret(...), bot_token=Secret(...), session_service=None,
+         read_threads=True, max_parallel=4, working_reaction="eyes").run()
+```
+
+Answers direct messages and mentions in channels it was invited to; never joins a
+conversation uninvited. One Slack thread is one ADK session. Before answering in a
+thread it reads the thread from Slack and hands the agent the messages it has not
+seen. Converts the model's Markdown to Slack formatting. Uses Socket Mode: an outbound
+WebSocket, so the process needs no public address. Sessions are kept in memory unless
+a `session_service` is given. The Slack app's settings and scopes:
+[`slack_bot/README.md`](slack_bot/README.md).
+
+### `gemini` — the model
+
+`gemini(model="gemini-3.5-flash-lite", location="global")` returns a Gemini model
+served by Gemini Enterprise Agent Platform with ADC. Every agent factory uses it unless
+given `model=`.
+
+## Composition examples
+
+Each example is a folder under [`examples/`](examples/) with an `agent.py` of 15 to 80
+lines; the snippets below are shortened. All of them use public repositories and a public BigQuery dataset, so they run
+as they are.
+
+| Example | What it shows |
+|---|---|
+| [`data_analyst`](examples/data_analyst/agent.py) | One component is already an agent |
+| [`own_agent`](examples/own_agent/agent.py) | Toolsets inside an agent of your own |
+| [`../slack_assistant`](slack_assistant/agent.py) | A coordinator over two specialists |
+| [`two_teams`](examples/two_teams/agent.py) | Two experts of the same kind, a tool of your own, a coordinator |
+| [`pipeline`](examples/pipeline/agent.py) | Components as steps of a fixed pipeline |
+| [`nested`](examples/nested/agent.py) | A coordinator as a specialist of another coordinator |
+| [`yaml_assistant`](examples/yaml_assistant/root_agent.yaml) | A component referenced from ADK's Agent Config (YAML) |
+| [`../slack_bot`](slack_bot/__main__.py) | A channel around an agent |
+
+### 1. One component is an agent
+
+```python
+root_agent = bigquery_analyst(
+    "bigquery-public-data.thelook_ecommerce",
+    about="an online shop: orders, order items, products, users, events, inventory",
+    extra_instruction='"Revenue" means the sum of order_items.sale_price for items that were not cancelled or returned.',
+    max_gb_scanned=1,
+)
+```
+
+`root_agent` is the name ADK looks for in an agent folder. `extra_instruction` is where
+team vocabulary goes.
+
+### 2. Toolsets in an agent of your own
+
+When the ready agents do not fit, take only the tools and write the agent yourself.
+
+```python
+repositories = GitRepositoryToolset(
+    repositories=[{"name": "submodule-example", "url": "https://github.com/githubtraining/example-dependency.git"}],
+    tool_filter=["list_repositories", "list_files", "search_code", "read_file"],   # no sync_repository
+)
+root_agent = Agent(
+    name="own_agent",
+    model=gemini(),
+    instruction="You help a developer of a small web project. ...",
+    tools=[repositories, bigquery_readonly_toolset(max_gb_scanned=1, max_rows=20)],
+)
+```
+
+### 3. A coordinator over specialists
+
+```python
+root_agent = coordinator(
+    name="slack_assistant",
+    role="a team assistant that people talk to in Slack",
+    specialists=[
+        repository_expert(repositories),
+        bigquery_analyst("bigquery-public-data.thelook_ecommerce", about="an online shop: orders, products, users"),
+    ],
+)
+```
+
+### 4. Several experts of one kind, plus a tool of your own
+
+Give each expert its own knowledge base, name and description. The coordinator routes
+by the descriptions, so they say what each expert is for. A plain Python function is a
+tool: ADK takes its name, docstring and type hints.
+
+```python
+def who_is_on_call(team: str) -> dict:
+    """Returns who is on call today for a team.
+
+    Args:
+        team: "frontend" or "platform".
+    """
+    ...
+
+root_agent = coordinator(
+    name="engineering_desk",
+    role="the help desk of an engineering department",
+    specialists=[
+        repository_expert(frontend, name="frontend_expert", description="Knows the code of the web front end. ..."),
+        repository_expert(platform, name="platform_expert", description="Knows the source code of Google ADK. ...",
+                          extra_instruction="Prefer the code under src/ over tests and samples when they disagree."),
+        bigquery_analyst("bigquery-public-data.thelook_ecommerce", about="an online shop"),
+    ],
+    tools=[who_is_on_call],
+)
+```
+
+### 5. A fixed pipeline instead of a coordinator
+
+A coordinator lets the model decide whom to call. When the order is known, fix it in
+code with ADK's `SequentialAgent`. The factories return ordinary ADK agents, so ADK's
+own fields still apply: `output_key` stores an agent's answer in the session state, and
+`{findings}` in the next instruction is replaced by it.
+
+```python
+researcher = repository_expert(repositories, name="researcher",
+                               extra_instruction="Report the facts as a list, each with its repository/path:line.")
+researcher.output_key = "findings"
+
+writer = Agent(name="writer", model=gemini(),
+               instruction="Write a short onboarding note. Use only these findings:\n\n{findings}\n")
+
+root_agent = SequentialAgent(name="pipeline", sub_agents=[researcher, writer])
+```
+
+### 6. A coordinator of coordinators
+
+A coordinator is an agent, so it can be a specialist of another. Its `description` is
+then what the upper one routes by.
+
+```python
+engineering = coordinator(
+    name="engineering",
+    description="Everything about our code: the front end and the platform.",
+    specialists=[repository_expert(frontend, name="frontend_expert"), repository_expert(platform, name="platform_expert")],
+)
+root_agent = coordinator(
+    name="company_assistant",
+    specialists=[engineering, bigquery_analyst("acme-data.sales", about="orders and revenue")],
+)
+```
+
+Every level adds a model call to each answer.
+
+### 7. Private repositories on several hosts
+
+```python
+repositories = GitRepositoryToolset(
+    repositories=[
+        {"name": "shop-app", "url": "https://gitlab.com/acme/shop-app.git", "ref": "release"},
+        {"name": "infra", "url": "https://github.com/acme/infra.git"},
+        {"name": "billing", "url": "https://git.acme.io/core/billing.git"},
+    ],
+    tokens={
+        "gitlab.com": Secret("gitlab-read-token"),
+        "github.com": Secret("github-read-token"),
+        "git.acme.io": Secret("internal-git-token", project="acme-shared"),
+    },
+)
+```
+
+The same as a JSON file, for a list that changes without a code change
+(`GitRepositoryToolset.from_file("repos.json")`):
+
+```json
+{
+  "repositories": [{"name": "shop-app", "url": "https://gitlab.com/acme/shop-app.git"}],
+  "tokens": {"gitlab.com": "gitlab-read-token"}
+}
+```
+
+### 8. A different model or session store
+
+```python
+analyst = bigquery_analyst("acme-data.sales", model=gemini("<model id>", location="<region>"))
+
+SlackBot(agent=assistant, app_token=..., bot_token=...,
+         session_service=VertexAiSessionService(project=..., location=..., agent_engine_id=...))
+```
+
+Every agent factory takes `model=`. `session_service` takes any ADK session service;
+with the one above (from `google.adk.sessions`) the dialogues would outlive a restart.
+Neither line has been run.
+
+### 9. Without Python: Agent Config (YAML)
+
+ADK can load an agent from YAML, and the YAML can reference a toolset by import path;
+`args` are the constructor's settings.
+
+```yaml
+name: yaml_assistant
+model_code:
+  name: adk_components.models.default_model
+instruction: You answer questions about source code from the git repositories you have tools for. ...
+tools:
+  - name: adk_components.GitRepositoryToolset
+    args:
+      repositories:
+        - {name: submodule-example, url: https://github.com/githubtraining/example-dependency.git}
+      tokens: {gitlab.com: gitlab-read-token}     # a secret name
+```
+
+Two limits. Only toolsets fit into YAML; the agent factories and `SlackBot` are Python.
+And it runs with `adk run` only: `adk web` refuses `args` for every toolset except
+ADK's own MCP toolset, because its UI can edit agent YAML and `args` reach a
+constructor.
+
+## Running locally
+
+All commands from `agent/`. The examples live one folder below the library, so Python
+has to be told where it is: `export PYTHONPATH=.` (PowerShell: `$env:PYTHONPATH = "."`).
+Agent folders directly in `agent/`, such as `repo_assistant`, do not need it.
+
+### In ADK's development UI
+
+```bash
+uv run adk web --port 8000                              # repo_assistant, slack_assistant, sre_assistant
+PYTHONPATH=. uv run adk web examples --port 8000        # the examples
+```
+
+Open http://localhost:8000 and choose an agent. The UI shows every model call, tool
+call and the state of the session. `adk_components` and `slack_bot` appear in the list
+too, because ADK lists every Python package of the folder; they are not agents.
+
+### In the terminal
+
+```bash
+PYTHONPATH=. uv run adk run examples/own_agent                                  # a dialogue
+PYTHONPATH=. uv run adk run examples/own_agent "Which file defines sayTime?"    # one question
+PYTHONPATH=. uv run adk run examples/yaml_assistant "Which file defines sayTime?"
+```
+
+### From a script
+
+[`examples/ask.py`](examples/ask.py) is a short script that does what the UI, the CLI and
+`SlackBot` do inside: a `Runner` drives the agent, a session service keeps the
+dialogue. It prints the tool calls as they happen.
+
+```bash
+uv run python examples/ask.py "Which file defines sayTime, and how many rows are in the users table?"
+uv run python examples/ask.py --agent examples.two_teams "Who is on call for platform today?"
+uv run python examples/ask.py --agent examples.pipeline "How does the page show the current time?"
+```
+
+### The Slack bot on a laptop
+
+The tokens are read from Secret Manager with your gcloud login, exactly as in the cloud.
+
+```bash
+bash ../scripts/50-slack-bot-secrets.sh        # once: asks for the two tokens, stores them
+uv run python -m slack_bot
+```
+
+Only one process should hold the Slack app's socket: stop the Cloud Run service or
+this one, or Slack hands each event to one of them at random.
+
+### Private repositories without a real GitLab account
+
+`tests/gitlab/` starts GitLab in Docker with a private project that has a private
+submodule, and checks cloning, search and the handling of the token.
+
+```bash
+bash tests/gitlab/setup.sh                     # first start: about 5 minutes, ~4 GB RAM
+bash tests/gitlab/test.sh                      # token from an environment variable
+bash tests/gitlab/test.sh --secret-manager     # token from Secret Manager (a temporary secret)
+bash tests/gitlab/test.sh --ask                # also asks the agent a question
+docker compose -p gitlab-test down -v
+```
+
+## Running on Google Cloud
+
+Which service fits depends on what the flow contains.
+
+| The flow contains | Runs on | Why |
+|---|---|---|
+| Agents that need Python only (`bigquery_analyst`, `coordinator`, your own tools) | Agent Runtime | Managed sessions, traces and scaling to zero; the caller reaches the agent over the Agent Platform API |
+| `GitRepositoryToolset` | Cloud Run | Needs the `git` binary; the Agent Runtime image is built from `python:slim` without it |
+| `SlackBot` | Cloud Run, always on | A long-running process that holds a WebSocket, not a request handler |
+
+### Agent Runtime
+
+[`scripts/52-deploy-example-agent.sh`](../scripts/52-deploy-example-agent.sh) deploys
+`examples/data_analyst`.
+
+```bash
+bash scripts/52-deploy-example-agent.sh
+AGENT_DISPLAY_NAME=example-data-analyst bash scripts/ask.sh "How many users are from Brasil?"
+```
+
+What it takes to deploy a composition:
+
+1. **`--extra_packages=adk_components`.** `adk deploy agent_engine` uploads the agent's
+   own folder only. The flag copies the library into the image and puts it on
+   `PYTHONPATH`.
+2. **`requirements.txt` in the agent folder** with what the components import
+   ([example](examples/data_analyst/requirements.txt)).
+3. **`.agent_engine_config.json`** with the size, `min_instances: 0` and
+   `"identity_type": "AGENT_IDENTITY"`, so the agent gets an identity of its own.
+4. **Roles for that identity**, granted after the first deployment because the
+   identity does not exist before it. The script reads the principal from the
+   resource and grants `roles/bigquery.jobUser`. Model access comes with the identity.
+
+Cost: nothing while idle (`min_instances: 0`); a first question after a pause waits for
+a cold start. The deploy command prints a console link to the agent's playground.
+
+### Cloud Run: the Slack bot
+
+[`scripts/51-deploy-slack-bot.sh`](../scripts/51-deploy-slack-bot.sh) builds
+[`Dockerfile`](Dockerfile) and deploys `slack_bot`.
+
+```bash
+bash scripts/50-slack-bot-secrets.sh           # once: the two Slack tokens into Secret Manager
+bash scripts/51-deploy-slack-bot.sh
+gcloud run services logs read slack-bot --region us-central1 --limit 30
+```
+
+What the script sets up, and what a flow of your own needs in the same way:
+
+| Piece | In the script |
+|---|---|
+| The library in the image | `COPY adk_components ./adk_components` in the Dockerfile, next to the agent folders |
+| `git` in the image | `apt-get install git` in the Dockerfile |
+| An identity | A service account `slack-bot` for this service only |
+| Model access | A custom role with the single permission `aiplatform.endpoints.predict` |
+| BigQuery | `roles/bigquery.jobUser` on the project |
+| Secrets | `roles/secretmanager.secretAccessor` on each secret the flow names, and on no others. Nothing about secrets is configured on the service: the code reads them by name |
+| No public entry | `--no-allow-unauthenticated --ingress=internal`; the bot only makes outbound calls |
+| Always on | `--min-instances=1 --max-instances=1 --no-cpu-throttling`: the socket must stay open |
+
+**Standing charge: about 1.7 USD per day** (1 vCPU, 1 GiB, always allocated). Stop
+paying: `gcloud run services delete slack-bot --region us-central1`.
+
+To add a private repository to the deployed bot: create the token secret, add the
+host to `tokens` in `repo_assistant/repos.json`, add the secret's name to the loop that
+grants `secretAccessor` in the script, redeploy.
+
+On Cloud Run the file system is memory: clones count against the memory limit and are
+made again after a restart. Keep to small repositories or raise `--memory`.
+
+### What every deployment needs
+
+| Component | Role of the runtime identity | Other |
+|---|---|---|
+| any agent | call Gemini (`aiplatform.endpoints.predict`; included in Agent Identity) | `GOOGLE_CLOUD_PROJECT` set; both platforms above set it |
+| `Secret` | `roles/secretmanager.secretAccessor` on that secret | |
+| `GitRepositoryToolset` | as `Secret`, for each token | `git` in the image; outbound HTTPS |
+| `bigquery_*` | `roles/bigquery.jobUser` in the compute project; read access to the data | |
+| `SlackBot` | as `Secret`, for the two tokens | an always-on instance; outbound HTTPS |
+
+Every role the scripts grant is recorded in [`docs/IAM.md`](../docs/IAM.md).
+
+## What is verified
+
+Checked on 2026-12-17 with google-adk 2.16.1.
+
+| Check | Result |
+|---|---|
+| Examples `data_analyst`, `own_agent`, `two_teams`, `pipeline` through `examples/ask.py` | pass |
+| Example `nested`: the same composition assembled in a script and asked a question that needed both branches | pass |
+| `adk run` with `own_agent` and with `yaml_assistant` | pass |
+| `adk web examples`: the examples are listed | pass |
+| `adk web` with `yaml_assistant` | **fails by design**: `adk web` blocks `args` in YAML |
+| Private GitLab repository with a private submodule; token from an environment variable and from Secret Manager | pass (`tests/gitlab/test.sh`, `--secret-manager`) |
+| `data_analyst` in Agent Runtime with `--extra_packages` | pass: answered a BigQuery question |
+| Slack bot in Cloud Run, tokens read from Secret Manager by name | pass: a direct message that needed both specialists |
+
+Not verified: example 8 (another model, a persistent session service); private GitHub repositories; a private
+repository in Cloud Run; `GitRepositoryToolset` in Agent Runtime (expected to fail for
+lack of `git`, concluded from the image template, not tried); the examples in the
+browser UI of `adk web` (they were called from the terminal).
+
+## Troubleshooting
+
+| Symptom | Cause |
+|---|---|
+| `No module named 'adk_components'` | An example started without `PYTHONPATH=.`, or not from `agent/` |
+| `SecretError: Cannot read secret '...'` | The secret does not exist in this project, or the identity lacks `secretAccessor` on it. Locally: `gcloud auth application-default login` |
+| The model call fails in an agent of your own or in YAML | Seen with the model given as a plain string; most likely it is then called in `GOOGLE_CLOUD_LOCATION`, where the default model is not served (cause not examined). `model=gemini()` calls the `global` endpoint and works |
+| `Blocked key 'args'` in `adk web` | A YAML agent with a custom toolset; use `adk run` |
+| A repository question fails with `HTTP Basic: Access denied` | The token of that host is wrong or expired, or the host in `tokens` does not match the URL (a port is part of the host) |
+| The bot is silent in Slack | Two processes hold the app's socket, or the app is not invited to the channel. Check the logs for "connected to Slack" |
+| `This is WSL bash` from a script | PowerShell's `bash` is WSL; use `scripts\sh <script>` |

@@ -38,12 +38,13 @@ and get the answer from Memory Bank.
 ## Layout
 
 ```
-agent/      ADK agents and what runs them (one uv project, one virtualenv):
+agent/      ADK agents and what runs them (one uv project, one virtualenv; see agent/README.md):
               sre_assistant/    the SRE assistant and its runbooks
               adk_components/   library of reusable components the three agents below are built from
               repo_assistant/   the repository assistant
               slack_assistant/  coordinator agent for Slack (repositories + BigQuery)
               slack_bot/        the process that connects the coordinator to Slack
+              examples/         small compositions of the components, each runnable
               tests/gitlab/     GitLab in Docker for the private-repository test
               Dockerfile        container image of the Slack bot
 patient/    the patient service
@@ -142,8 +143,13 @@ and the integration test with GitLab in Docker are in `agent/repo_assistant/READ
 agents on Google Cloud: a git knowledge base (`GitRepositoryToolset`), a BigQuery
 analyst, a coordinator, a Slack bot, and `Secret`, a reference to a Secret Manager
 secret that the components take wherever they need a token. The repository assistant
-and the Slack bot are compositions of them, a dozen lines each. What ADK already
-provides and what the library adds: `agent/adk_components/README.md`.
+and the Slack bot are compositions of them, a dozen lines each.
+
+The guide is `agent/README.md`: architecture, every component and its settings, nine
+composition examples (runnable ones in `agent/examples/`), running locally (`adk web`,
+`adk run`, a script, the Slack bot) and on Google Cloud (Agent Runtime with
+`scripts/52-deploy-example-agent.sh`, Cloud Run with `scripts/51-deploy-slack-bot.sh`).
+What ADK already provides and what the library adds: `agent/adk_components/README.md`.
 
 ## Slack bot on ADK
 
@@ -205,4 +211,4 @@ Memory Bank, Cloud Trace. Data sources: BigQuery, GitHub, Google Docs, Slack, Ji
 - [x] Low-code variant (Langflow on Google Cloud) — `lowcode/`, stages 1-4 done and running on Cloud Run; its Slack bot was verified locally only
 - [ ] Repository assistant (a second ADK agent: git repositories with submodules as a knowledge base) — `agent/repo_assistant/`, stages 1-2 of 6 done (local; public and private repositories, tested against GitLab in Docker)
 - [x] Slack bot on ADK (Socket Mode; coordinator agent over the repository assistant and a BigQuery analyst) — `agent/slack_bot/`, `agent/slack_assistant/`; runs in Cloud Run (`scripts/51-deploy-slack-bot.sh`, always-on, about 1.7 USD/day) and answers in Slack
-- [x] Component library for ADK agents (`Secret`, git knowledge base, BigQuery analyst, coordinator, Slack bot) — `agent/adk_components/`; the repository assistant and the Slack bot are now compositions of it
+- [x] Component library for ADK agents (`Secret`, git knowledge base, BigQuery analyst, coordinator, Slack bot) — `agent/adk_components/`, guide in `agent/README.md`; the repository assistant and the Slack bot are compositions of it; one example (`agent/examples/data_analyst`) runs in Agent Runtime, scaled to zero

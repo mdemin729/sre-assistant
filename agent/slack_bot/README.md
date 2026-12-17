@@ -23,7 +23,7 @@ flowchart LR
 ```
 
 Everything is assembled from the component library in
-[`agent/adk_components`](../adk_components/README.md):
+[`agent/adk_components`](../README.md):
 
 - `agent/slack_bot/__main__.py` is the whole process: the `SlackBot` component, given
   the agent and the names of the two token secrets. The component

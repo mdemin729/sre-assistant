@@ -4,6 +4,8 @@
 #   * SRE assistant: the agent with all its sessions and memories, the Cloud Run
 #     services `web` and `patient`, the load generator, service accounts, the custom
 #     role, IAM bindings, the alert policy, build artifacts, the audit-log configuration;
+#   * component-library example: the agent `example-data-analyst` in Agent Runtime
+#     with its role binding;
 #   * Slack bot on ADK: the Cloud Run service `slack-bot`, its two secrets (the Slack
 #     tokens), its service account with its role bindings, the custom role;
 #   * low-code variant (lowcode/): the Cloud Run service `lowcode`, the Cloud SQL
@@ -59,28 +61,35 @@ curl -sS -H "Authorization: Bearer ${TOKEN}" \
         "https://monitoring.googleapis.com/v3/${policy}"
     done
 
-step "Agent (Agent Runtime), including its sessions and memories"
-AGENT_ID="$(bash "${SCRIPT_DIR}/agent-id.sh" 2>/dev/null || true)"
-if [[ -n "${AGENT_ID}" ]]; then
-  AGENT_RESOURCE="projects/${PROJECT_ID}/locations/${REGION}/reasoningEngines/${AGENT_ID}"
+step "Agents (Agent Runtime), including their sessions and memories"
+delete_agent() {  # delete_agent <display name> <role of its identity>...
+  local display_name=$1; shift
+  local agent_id resource identity role
+  agent_id="$(AGENT_DISPLAY_NAME="${display_name}" bash "${SCRIPT_DIR}/agent-id.sh" 2>/dev/null || true)"
+  if [[ -z "${agent_id}" ]]; then
+    echo "   (no agent named ${display_name})"
+    return
+  fi
+  resource="projects/${PROJECT_ID}/locations/${REGION}/reasoningEngines/${agent_id}"
   # The agent identity's project-level role bindings are NOT removed with the agent,
   # so remove them first. The principal is read from the resource, as in
   # 21-grant-agent-roles.sh (identity fields are only in the v1beta1 API).
-  IDENTITY="$(curl -sS -H "Authorization: Bearer ${TOKEN}" \
-    "https://${REGION}-aiplatform.googleapis.com/v1beta1/${AGENT_RESOURCE}" \
+  identity="$(curl -sS -H "Authorization: Bearer ${TOKEN}" \
+    "https://${REGION}-aiplatform.googleapis.com/v1beta1/${resource}" \
     | python -c 'import json,sys; print(json.load(sys.stdin).get("spec", {}).get("effectiveIdentity", ""))')"
-  if [[ "${IDENTITY}" == agents.* ]]; then
-    for role in roles/mcp.toolUser roles/logging.viewer roles/monitoring.viewer; do
+  if [[ "${identity}" == agents.* ]]; then
+    for role in "$@"; do
       try gcloud projects remove-iam-policy-binding "${PROJECT_ID}" \
-        --member="principal://${IDENTITY}" --role="${role}" --condition=None --quiet >/dev/null
+        --member="principal://${identity}" --role="${role}" --condition=None --quiet >/dev/null
     done
   fi
   # force=true also deletes child resources (sessions, memories).
   try curl -sS --fail-with-body -X DELETE -H "Authorization: Bearer ${TOKEN}" \
-    "${AIP}/${AGENT_RESOURCE}?force=true"
-else
-  echo "   (no agent named sre-assistant)"
-fi
+    "${AIP}/${resource}?force=true"
+}
+delete_agent sre-assistant roles/mcp.toolUser roles/logging.viewer roles/monitoring.viewer
+# The component-library example (scripts/52-deploy-example-agent.sh).
+delete_agent example-data-analyst roles/bigquery.jobUser
 
 step "Cloud Run services"
 for service in web patient slack-bot lowcode; do
