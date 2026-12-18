@@ -15,7 +15,7 @@ dependencies = [
     "google-cloud-secret-manager>=2",
     # Layered settings with profiles (adk_components.Settings). Not a Google library:
     # allowed by name in CLAUDE.md.
-    "pydantic-settings>=2.16",
+    "pydantic-settings>=2.15.0",
 ]
 
 # This is an application, not a library: uv only manages the virtualenv, nothing is built.
