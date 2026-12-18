@@ -2,14 +2,14 @@
 
 A toolset is ADK's unit of reuse for tools: an object that is configured once and then
 put into `tools=[...]` of any agent. This one is configured with the repositories to
-clone and the names of the secrets that hold the access tokens:
+clone and, for private hosts, the connections that name the access tokens:
 
     repositories = GitRepositoryToolset(
         repositories=[
             {"name": "shop-app", "url": "https://gitlab.com/acme/shop-app.git",
              "description": "The online shop: API and checkout."},
         ],
-        tokens={"gitlab.com": Secret("gitlab-read-token"), "github.com": Secret("github-read-token")},
+        connections=[GitHostConnection("gitlab.com", token=Secret("gitlab-read-token"))],
     )
     agent = Agent(..., tools=[repositories])
 
@@ -35,6 +35,7 @@ from google.adk.tools.base_tool import BaseTool
 from google.adk.tools.base_toolset import BaseToolset, ToolPredicate
 from google.adk.tools.function_tool import FunctionTool
 
+from ..connections import GitHostConnection, resolve
 from ..secrets import Secret
 from .store import GitRepositoriesConfig, RepoError, Repository, RepositoryStore
 
@@ -54,6 +55,7 @@ class GitRepositoryToolset(BaseToolset):
         self,
         repositories: list[Repository | dict],
         *,
+        connections: list[GitHostConnection | dict | str] | None = None,
         tokens: dict[str, Secret | str] | None = None,
         cache_dir: str | Path | None = None,
         allow_http: bool = False,
@@ -64,9 +66,12 @@ class GitRepositoryToolset(BaseToolset):
         Args:
             repositories: what to clone: name, url, optional ref (branch or tag) and a
                 description that tells the model what the repository is about.
-            tokens: access tokens by host ("github.com", "gitlab.com", "git.acme.io"),
-                each a Secret reference. Used for the repositories and the submodules
-                on that host. Hosts without an entry are cloned anonymously.
+            connections: one GitHostConnection per private host: the object, its
+                settings as a dict, or its name in the connections registry
+                (adk_components.connections). The token serves the repositories and
+                the submodules on that host. Other hosts are cloned anonymously.
+            tokens: the short form of `connections`: {host: Secret}, e.g.
+                {"gitlab.com": Secret("gitlab-read-token")}.
             cache_dir: where the clones live; see store.default_cache_dir.
             allow_http: accept http:// URLs (tests against a local git server only).
             tool_filter: names of the tools to expose, to leave some out.
@@ -75,7 +80,13 @@ class GitRepositoryToolset(BaseToolset):
         super().__init__(tool_filter=tool_filter, tool_name_prefix=tool_name_prefix)
         # Validation of all settings happens here, when the flow is assembled, not on
         # the first question.
-        self.config = GitRepositoriesConfig(repositories=repositories, tokens=tokens or {}, cache_dir=cache_dir, allow_http=allow_http)
+        self.config = GitRepositoriesConfig(
+            repositories=repositories,
+            connections=[resolve(c, GitHostConnection) for c in connections or []],
+            tokens=tokens or {},
+            cache_dir=cache_dir,
+            allow_http=allow_http,
+        )
         self.store = RepositoryStore(self.config)
 
     # --- other ways to create one ---------------------------------------------------
@@ -95,7 +106,7 @@ class GitRepositoryToolset(BaseToolset):
                 args:
                   repositories:
                     - {name: adk-python, url: https://github.com/google/adk-python.git}
-                  tokens: {github.com: github-read-token}
+                  connections: [gitlab/main]       # a name in the connections file
         """
         return cls(**config.model_dump())
 

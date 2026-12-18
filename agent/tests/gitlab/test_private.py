@@ -15,11 +15,12 @@ REPO = "shop-app"
 TOKEN = os.environ["GITLAB_READER_TOKEN"]
 CACHE = Path(os.environ["TEST_CACHE"])  # a fresh directory made by test.sh
 
-# The token setting in repos.json is a reference to the environment variable
-# GITLAB_READER_TOKEN; with --secret-manager test.sh points it at a secret instead.
+# repos.json names the connection "gitlab/local"; connections.yaml next to it says that
+# its token is the environment variable GITLAB_READER_TOKEN. With --secret-manager the
+# connection is given here instead, with the token as a secret name.
 overrides = {"cache_dir": CACHE}
 if os.environ.get("TEST_TOKEN_SECRET"):
-    overrides["tokens"] = {"localhost:8939": os.environ["TEST_TOKEN_SECRET"]}
+    overrides["connections"] = [{"host": "localhost:8939", "token": os.environ["TEST_TOKEN_SECRET"]}]
 toolset = GitRepositoryToolset.from_file(Path(__file__).parent / "repos.json", **overrides)
 store = toolset.store
 

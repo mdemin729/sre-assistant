@@ -1,0 +1,6 @@
+# Connections of the GitLab integration test (test.sh points ADK_CONNECTIONS here).
+connections:
+  gitlab/local:
+    type: git_host
+    host: localhost:8939
+    token: {env: GITLAB_READER_TOKEN}   # an environment variable, set by test.sh from .env

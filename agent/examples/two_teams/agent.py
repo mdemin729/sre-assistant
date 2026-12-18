@@ -33,8 +33,8 @@ platform = GitRepositoryToolset(
             "description": "Google Agent Development Kit for Python: the framework our agents are built on.",
         },
     ],
-    # A private host would get its token here, by the NAME of a secret in Secret Manager:
-    # tokens={"gitlab.com": Secret("gitlab-read-token")},
+    # A private host would get a connection here; it names a secret in Secret Manager:
+    # connections=[GitHostConnection("gitlab.com", token=Secret("gitlab-read-token"))],
 )
 
 

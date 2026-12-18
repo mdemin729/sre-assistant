@@ -8,6 +8,7 @@ WORKDIR /app
 COPY slack_bot/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY adk_components ./adk_components
+COPY connections.yaml ./connections.yaml
 COPY repo_assistant ./repo_assistant
 COPY slack_assistant ./slack_assistant
 COPY slack_bot ./slack_bot

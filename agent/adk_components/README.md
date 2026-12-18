@@ -12,6 +12,7 @@ This file keeps the design notes: why the library exists next to ADK, and how to
 | File | Component |
 |---|---|
 | `secrets.py` | `Secret`, `SecretError` |
+| `connections.py` | `SlackConnection`, `GitHostConnection`, `Connections` (the named registry) |
 | `models.py` | `gemini`, `default_model` |
 | `git/store.py`, `git/toolset.py`, `git/agent.py` | the clone store, `GitRepositoryToolset`, `repository_expert` |
 | `bigquery.py` | `bigquery_readonly_toolset`, `bigquery_analyst` |
@@ -29,6 +30,7 @@ Checked against the ADK documentation and the installed package (google-adk 2.16
 | BigQuery | `BigQueryToolset`, works with ADC | safe defaults and a ready analyst agent |
 | Secrets | `SecretManagerClient` (a thin client) | `Secret`: a reference in the settings, resolved when needed |
 | Slack | `SlackRunner` (Socket Mode through slack-bolt) | `SlackBot`: mentions only, thread history, Slack formatting, tokens by secret name |
+| One object for the settings of an external system | Auth classes for tools (`AuthScheme`, `AuthCredential`), `GcpAuthProviderScheme` for Agent Identity auth providers, Agent Registry for MCP servers and remote agents | `SlackConnection`, `GitHostConnection` and a named registry, for systems that are not MCP servers |
 | Git repositories | MCP recipes for the GitHub and GitLab APIs; nothing that clones | `GitRepositoryToolset`: clones, submodules, local search |
 | One agent in front of several | `AgentTool`, sub-agents, `Workflow` | `coordinator`: writes the routing instruction from the specialists' descriptions |
 | Defining an agent without code | Agent Config (YAML) | the toolset can be referenced from YAML (with `adk run`; `adk web` refuses it) |

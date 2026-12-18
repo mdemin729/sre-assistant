@@ -2,9 +2,14 @@
 
     SlackBot(
         agent=my_agent,
-        app_token=Secret("slack-bot-app-token"),   # xapp-..., Socket Mode
-        bot_token=Secret("slack-bot-bot-token"),   # xoxb-..., Web API
+        connection=SlackConnection(
+            app_token=Secret("slack-bot-app-token"),   # xapp-..., Socket Mode
+            bot_token=Secret("slack-bot-bot-token"),   # xoxb-..., Web API
+        ),
     ).run()
+
+`connection` may also be the name of a connection in the registry ("slack/main", see
+adk_components.connections); `app_token=` and `bot_token=` remain as the short form.
 
 What it answers to:
   * a direct message to the app,
@@ -36,6 +41,7 @@ from google.adk.runners import Runner
 from google.adk.sessions import BaseSessionService, InMemorySessionService
 from google.genai import types
 
+from ..connections import SlackConnection, resolve
 from ..secrets import Secret
 from .client import SlackClient, to_mrkdwn
 
@@ -49,8 +55,9 @@ class SlackBot:
         self,
         agent: BaseAgent,
         *,
-        app_token: Secret,
-        bot_token: Secret,
+        connection: SlackConnection | dict | str | None = None,
+        app_token: Secret | None = None,
+        bot_token: Secret | None = None,
         app_name: str | None = None,
         session_service: BaseSessionService | None = None,
         read_threads: bool = True,
@@ -60,10 +67,13 @@ class SlackBot:
         """
         Args:
             agent: the agent that answers; any ADK agent.
-            app_token: reference to the app-level token (xapp-..., scope connections:write).
-            bot_token: reference to the bot token (xoxb-...; scopes app_mentions:read,
-                chat:write, im:history, reactions:write and, for `read_threads`,
-                channels:history / groups:history).
+            connection: the Slack app to run as: a SlackConnection, its settings as a
+                dict, or its name in the connections registry. Its app-level token
+                (xapp-...) needs the scope connections:write; its bot token (xoxb-...)
+                needs app_mentions:read, chat:write, im:history, reactions:write and,
+                for `read_threads`, channels:history / groups:history.
+            app_token, bot_token: the short form of `connection`: the two Secret
+                references given directly.
             app_name: name the sessions are stored under; the agent's name by default.
             session_service: where dialogues are kept. By default the memory of this
                 process: a restart forgets them (the thread in Slack then serves as the
@@ -73,11 +83,16 @@ class SlackBot:
             max_parallel: answers being prepared at once; further questions wait.
             working_reaction: emoji put on a message while it is being answered; None for none.
         """
-        for label, token in (("app_token", app_token), ("bot_token", bot_token)):
-            if not isinstance(token, Secret):
-                # A plain string here would be a token typed into a source file.
-                raise TypeError(f'{label} must be a Secret reference, e.g. Secret("slack-bot-{label.replace("_", "-")}")')
-        self.app_token, self.bot_token = app_token, bot_token
+        if connection is not None:
+            if app_token or bot_token:
+                raise TypeError("Give either connection= or app_token= and bot_token=, not both")
+            self.connection = resolve(connection, SlackConnection)
+        else:
+            for label, token in (("app_token", app_token), ("bot_token", bot_token)):
+                if not isinstance(token, Secret):
+                    # A plain string here would be a token typed into a source file.
+                    raise TypeError(f'{label} must be a Secret reference, e.g. Secret("slack-bot-{label.replace("_", "-")}")')
+            self.connection = SlackConnection(app_token=app_token, bot_token=bot_token)
         self.app_name = app_name or agent.name
         self.sessions = session_service or InMemorySessionService()
         self.runner = Runner(agent=agent, app_name=self.app_name, session_service=self.sessions)
@@ -103,7 +118,7 @@ class SlackBot:
             await serve_health(int(os.environ["PORT"]))
         # The tokens are read here, at start: a missing secret stops the bot at once,
         # with a message that names it.
-        self.slack = SlackClient(self.app_token.value(), self.bot_token.value())
+        self.slack = SlackClient(self.connection.app_token.value(), self.connection.bot_token.value())
         identity = await self.slack.whoami()
         self.bot_user_id = identity["user_id"]
         log.info("bot user %s (%s) in workspace %s", identity["user"], identity["user_id"], identity["team"])

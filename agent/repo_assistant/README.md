@@ -13,7 +13,7 @@ The agent is a composition of two components of the library in
 
 - `repos.json` holds the settings of the `GitRepositoryToolset` component:
   `repositories` (`name`, `url` over HTTPS, optional `ref` — branch or tag — and
-  `description`, which the agent uses to choose a repository) and `tokens`.
+  `description`, which the agent uses to choose a repository) and `connections`.
 - `adk_components/git/store.py` clones a repository on first use into
   `agent/.repo-cache/<name>` (shallow, `--recurse-submodules --shallow-submodules`) and
   reuses the clone on later runs and across restarts.
@@ -30,12 +30,13 @@ gitlab.com are rewritten to HTTPS; other protocols are refused.
 
 ## Private repositories
 
-`tokens` in `repos.json` maps a host to the name of a secret in Secret Manager that
-holds a read-only access token (GitLab: a personal, group or project access token with
+`connections` in `repos.json` lists the private hosts, each with the name of a secret in
+Secret Manager that holds a read-only access token (GitLab: a personal, group or project access token with
 the `read_repository` scope; GitHub: a fine-grained token with read access to contents):
 
 ```json
-"tokens": {"gitlab.com": "gitlab-read-token", "github.com": "github-read-token"}
+"connections": [{"host": "gitlab.com", "token": "gitlab-read-token"},
+                {"host": "github.com", "token": "github-read-token"}]
 ```
 
 The value is read with Application Default Credentials when git needs it, locally and

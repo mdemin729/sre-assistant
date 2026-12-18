@@ -429,3 +429,36 @@ had to add its own code:
     `agent/examples/pipeline` uses `Workflow(edges=[("START", a), (a, b)])`; `output_key`
     and `{key}` placeholders work between its LLM-agent nodes as before. The package
     notes one gap: a `Workflow` cannot yet be a sub-agent of an `LlmAgent`.
+
+## Connections (docs read on 2026-12-18, google-adk 2.16.1)
+
+Question: Langflow has named "connections" (secrets, non-secret settings and live OAuth
+state in one object that a flow refers to by a handle). What is the counterpart on
+Google Cloud, and what should the component library add? Documentation facts below
+were collected by reading the docs once; the ADK classes were read in the installed
+package and not run.
+
+1. **ADK has auth classes but no shared named object.** `AuthScheme`, `AuthCredential`
+   and `AuthConfig` describe how one tool authenticates; credentials live in a
+   credential service (memory or session state). Nothing names a connection so that
+   two components can share it.
+2. **Agent Identity auth providers are the closest counterpart for OAuth.**
+   `google.adk.integrations.agent_identity.GcpAuthProviderScheme(name, scopes,
+   continue_uri)` refers to a cloud resource that holds the OAuth client and the
+   users' tokens. The client under it is `v1alpha`. Launch stage and price were not
+   found in the docs; not tried.
+3. **Agent Registry** catalogues MCP servers and remote agents and binds them to auth
+   providers. It does not cover systems that are not MCP servers (Slack Socket Mode, a
+   git host).
+4. **Integration Connectors do not fit**: a connection is a billed node (the price
+   list read gives about 0.70 USD per hour for a third-party connector, about 511 USD
+   a month for an idle Slack connection).
+5. **Parameter Manager could hold the registry** (YAML or JSON up to 1 MiB, version
+   alias `latest`, role `roles/parametermanager.parameterAccessor`), but the pages read
+   state neither its launch stage nor its price, and they contradict each other on
+   whether a role can be granted on a single parameter. Not used; open question.
+6. **Decision.** The library adds typed connections (`SlackConnection`,
+   `GitHostConnection`) and a registry read from a file (`agent/connections.yaml`,
+   or the file named by `ADK_CONNECTIONS`). The file holds secret names only. OAuth on
+   behalf of users is left to items 2 and 3 and is not built: no token store, no
+   refresh logic, no consent screen of our own.

@@ -15,6 +15,7 @@ cache=$(mktemp -d)                                 # a fresh cache: every run re
 export TEST_CACHE="$(cd "${cache}" && (pwd -W 2>/dev/null || pwd))"
 cleanup() { rm -rf "${cache}"; }
 trap cleanup EXIT
+export ADK_CONNECTIONS="$(pwd -W 2>/dev/null || pwd)/connections.yaml"   # repos.json names "gitlab/local"
 unset GITLAB_ADMIN_TOKEN GITLAB_ROOT_PASSWORD      # the agent gets the read-only token only
 
 if [[ " $* " == *" --secret-manager "* ]]; then

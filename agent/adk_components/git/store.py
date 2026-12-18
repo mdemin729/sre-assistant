@@ -9,8 +9,8 @@ with its submodules checked out inside it, so a search covers the dependencies t
 project pulls in through submodules.
 
 Safety rules applied to every git call (see `_git_env`):
-  * A token for a private repository is never written anywhere. The settings name a
-    secret per host; its value is put into the environment of the git child process
+  * A token for a private repository is never written anywhere. The settings hold a
+    connection per host that names a secret; its value is put into the environment of the git child process
     only, and git asks for it through a credential helper at the moment it needs it.
     The same token serves the submodules that live on the same host.
   * HTTPS only. Submodules that point at SSH addresses of the well-known hosts are
@@ -35,6 +35,7 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel, Field, field_validator
 
+from ..connections import GitHostConnection
 from ..secrets import Secret, SecretError
 
 log = logging.getLogger("adk_components.git")
@@ -75,7 +76,7 @@ class Repository(BaseModel):
 
     @property
     def host(self) -> str:
-        """Host with port, e.g. "gitlab.com": the key of the `tokens` setting."""
+        """Host with port, e.g. "gitlab.com": what a GitHostConnection is matched by."""
         return urlsplit(self.url).netloc
 
 
@@ -83,8 +84,10 @@ class GitRepositoriesConfig(BaseModel):
     """Settings of the git knowledge base (see GitRepositoryToolset)."""
 
     repositories: list[Repository]
-    # Access tokens by host, e.g. {"github.com": Secret("github-read-token")}. A token is
-    # used for every repository and submodule on that host. Read-only tokens are enough.
+    # One connection per private host. Its token is used for every repository and
+    # submodule on that host. Read-only tokens are enough.
+    connections: list[GitHostConnection] = []
+    # The short form of the same: {"github.com": Secret("github-read-token")}.
     tokens: dict[str, Secret] = {}
     # Where the clones live. Give each differently configured toolset its own directory.
     cache_dir: Path | None = None
@@ -100,6 +103,15 @@ class GitRepositoriesConfig(BaseModel):
             raise ValueError(f"Repository names must be unique: {', '.join(sorted(duplicates))}")
         return repositories
 
+    def hosts(self) -> dict[str, GitHostConnection]:
+        """Both settings as one mapping of host to connection."""
+        result = {host: GitHostConnection(host, token=token) for host, token in self.tokens.items()}
+        for connection in self.connections:
+            if connection.host in result:
+                raise ValueError(f"More than one connection (or token) for the git host {connection.host}")
+            result[connection.host] = connection
+        return result
+
 
 def default_cache_dir() -> Path:
     """$ADK_COMPONENTS_CACHE/git, or a directory under the system's temporary directory.
@@ -114,14 +126,14 @@ def default_cache_dir() -> Path:
 class RepositoryStore:
     def __init__(self, config: GitRepositoriesConfig) -> None:
         self.repos = {repo.name: repo for repo in config.repositories}
-        self.tokens = dict(config.tokens)
+        self.hosts = config.hosts()
         self.allow_http = config.allow_http
         self.cache_dir = Path(config.cache_dir or default_cache_dir()).resolve()
         for repo in config.repositories:
             if not (repo.url.startswith("https://") or (self.allow_http and repo.url.startswith("http://"))):
                 raise ValueError(f"Repository {repo.name}: only https:// URLs are supported, got {repo.url}")
         # The token of host number N travels in this environment variable of the git process.
-        self._token_variables = {host: f"ADK_GIT_TOKEN_{i}" for i, host in enumerate(sorted(self.tokens))}
+        self._token_variables = {host: f"ADK_GIT_TOKEN_{i}" for i, host in enumerate(sorted(self.hosts))}
         # One lock per repository: two sessions asking for the same repository at once
         # must not clone it twice. (Sessions of one agent process share this store.)
         self._locks: dict[str, threading.Lock] = {}
@@ -140,9 +152,7 @@ class RepositoryStore:
         """
         sections = []
         for host, variable in self._token_variables.items():
-            # GitLab accepts any user name together with an access token; GitHub
-            # documents this one for tokens.
-            user = "x-access-token" if "github" in host else "oauth2"
+            user = self.hosts[host].user()
             helper = f"!f() {{ test \\\"$1\\\" = get && printf 'username=%s\\\\npassword=%s\\\\n' {user} \\\"${variable}\\\"; }}; f"
             for scheme in ("https", "http") if self.allow_http else ("https",):
                 sections.append(f'[credential "{scheme}://{host}"]\n\thelper =\n\thelper = "{helper}"\n')
@@ -166,7 +176,7 @@ class RepositoryStore:
         )
         for host, variable in self._token_variables.items():
             try:
-                env[variable] = self.tokens[host].value()
+                env[variable] = self.hosts[host].token.value()
             except SecretError as exc:
                 # Not fatal here: repositories on other hosts must keep working. A
                 # repository on this host fails in `ensure` with the full message.
@@ -219,9 +229,9 @@ class RepositoryStore:
         with self._lock(name):
             if self.is_cloned(name) and not refresh:
                 return target
-            if repo.host in self.tokens:
+            if repo.host in self.hosts:
                 try:  # fail with a clear message before git fails with an obscure one
-                    self.tokens[repo.host].value()
+                    self.hosts[repo.host].token.value()
                 except SecretError as exc:
                     raise RepoError(f"Repository '{name}' needs an access token for {repo.host}: {exc}") from exc
             if not self.is_cloned(name):

@@ -1,0 +1,15 @@
+# Named connections to external systems (see adk_components/connections.py).
+# A flow refers to a connection by name; this file says what it is. Only NAMES of
+# secrets in Secret Manager appear here, never values, so the file is committed.
+# Another environment points ADK_CONNECTIONS at its own file with the same names.
+connections:
+  slack/main:
+    type: slack
+    app_token: slack-bot-app-token      # created by scripts/50-slack-bot-secrets.sh
+    bot_token: slack-bot-bot-token
+  # A private git host would look like this, and repos.json would name it in
+  # "connections": ["gitlab/main"].
+  # gitlab/main:
+  #   type: git_host
+  #   host: gitlab.com
+  #   token: gitlab-read-token
