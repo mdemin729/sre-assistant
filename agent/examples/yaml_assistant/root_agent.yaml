@@ -20,8 +20,6 @@ tools:
         - name: submodule-example
           url: https://github.com/githubtraining/example-dependency.git
           description: A tiny project with a JavaScript dependency as a git submodule (js/).
-      # A private host gets a connection: by name (looked up in the file that
-      # ADK_CONNECTIONS points to) or inline, with the NAME of a secret:
+      # A private host gets a connection, with the NAME of a secret:
       # connections:
-      #   - gitlab/main
       #   - {host: git.acme.io, token: acme-git-read-token}

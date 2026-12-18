@@ -8,11 +8,11 @@ WORKDIR /app
 COPY slack_bot/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY adk_components ./adk_components
-COPY connections.yaml ./connections.yaml
+COPY config ./config
 COPY repo_assistant ./repo_assistant
 COPY slack_assistant ./slack_assistant
 COPY slack_bot ./slack_bot
 # Clones go to the container's file system. On Cloud Run that is memory: they count
 # against the memory limit and are cloned again after a restart (docs/FINDINGS.md).
-ENV PYTHONUNBUFFERED=1 REPO_ASSISTANT_CACHE=/tmp/repo-cache
+ENV PYTHONUNBUFFERED=1 FLOW_GIT__CACHE_DIR=/tmp/repo-cache
 CMD ["python", "-m", "slack_bot"]

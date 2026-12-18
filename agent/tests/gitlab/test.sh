@@ -15,11 +15,11 @@ cache=$(mktemp -d)                                 # a fresh cache: every run re
 export TEST_CACHE="$(cd "${cache}" && (pwd -W 2>/dev/null || pwd))"
 cleanup() { rm -rf "${cache}"; }
 trap cleanup EXIT
-export ADK_CONNECTIONS="$(pwd -W 2>/dev/null || pwd)/connections.yaml"   # repos.json names "gitlab/local"
 unset GITLAB_ADMIN_TOKEN GITLAB_ROOT_PASSWORD      # the agent gets the read-only token only
 
 if [[ " $* " == *" --secret-manager "* ]]; then
-  export TEST_TOKEN_SECRET="adk-components-test-gitlab-token"
+  export TEST_TOKEN_SECRET="adk-components-test-gitlab-token"   # the name in config/secret-manager.yaml
+  export ADK_PROFILE="secret-manager"
   export GOOGLE_CLOUD_PROJECT="$(gcloud config get-value project 2>/dev/null)"
   cleanup() { rm -rf "${cache}"; gcloud secrets delete "${TEST_TOKEN_SECRET}" --quiet >/dev/null 2>&1 || true; }
   gcloud secrets create "${TEST_TOKEN_SECRET}" --replication-policy=automatic >/dev/null 2>&1 || true

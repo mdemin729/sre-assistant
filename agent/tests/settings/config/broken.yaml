@@ -1,0 +1,4 @@
+# Fixture: a profile with a repository that names a connection of the wrong kind.
+repositories:
+  shop-app:
+    connection: slack/main

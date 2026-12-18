@@ -34,9 +34,9 @@ Everything is assembled from the component library in
   specialists that it calls as tools (`AgentTool`). It knows nothing about Slack and
   can be tried in `adk web`.
 - `repo_assistant` is the `repository_expert` component over the repositories of
-  `agent/repo_assistant/repos.json`.
+  `agent/config/default.yaml`.
 - `data_analyst` uses ADK's built-in BigQuery toolset, read-only, 2 GB scan cap per
-  query, dataset `bigquery-public-data.thelook_ecommerce` (override: `BIGQUERY_DATASET`).
+  query, dataset `bigquery-public-data.thelook_ecommerce` (setting `bigquery.dataset` in `agent/config`; override: `FLOW_BIGQUERY__DATASET`).
 
 ## What it answers to
 

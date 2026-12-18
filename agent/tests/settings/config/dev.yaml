@@ -1,0 +1,12 @@
+# Fixture: only what differs in the "dev" profile.
+connections:
+  slack/main:
+    app_token: slack-dev-app-token
+    bot_token: slack-dev-bot-token
+  gitlab/main:
+    token: {env: GITLAB_DEV_TOKEN}
+repositories:
+  shop-app:
+    ref: test
+bigquery:
+  dataset: acme-test.sales

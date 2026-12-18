@@ -1,0 +1,4 @@
+# Fixture: a profile with a misspelt key.
+repositories:
+  shop-app:
+    reff: test

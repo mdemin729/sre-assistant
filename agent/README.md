@@ -36,12 +36,12 @@ Contents: [what is here](#what-is-here) · [architecture](#architecture) ·
 |---|---|
 | `adk_components/` | The library. Design notes and how to add a component: [`adk_components/README.md`](adk_components/README.md) |
 | `examples/` | Small compositions to copy from, each runnable (see [composition examples](#composition-examples)) |
-| `repo_assistant/` | Agent: `repository_expert` over the repositories in `repos.json`. [README](repo_assistant/README.md) |
+| `repo_assistant/` | Agent: `repository_expert` over the `repositories` of `config/`. [README](repo_assistant/README.md) |
 | `slack_assistant/` | Agent: `coordinator` over the repository expert and a BigQuery analyst |
 | `slack_bot/` | Process: `SlackBot` around `slack_assistant`; runs in Cloud Run. [README](slack_bot/README.md) |
 | `sre_assistant/` | The original SRE assistant on Agent Runtime. Written before the library and does not use it |
 | `tests/gitlab/` | Integration test of private repositories against GitLab in Docker |
-| `connections.yaml` | The named connections of this environment (see [connections](#connections--one-external-system-as-one-named-object)) |
+| `config/` | Settings of the agents: `default.yaml` and one file per profile (see [settings and profiles](#settings-and-profiles--one-flow-several-environments)) |
 | `Dockerfile` | Container image of the Slack bot |
 | `pyproject.toml`, `uv.lock` | One uv project and one virtualenv for everything above |
 
@@ -68,7 +68,7 @@ flowchart TB
         bqts["bigquery_readonly_toolset"]
     end
     subgraph settings["Settings"]
-        conn["SlackConnection, GitHostConnection<br/>(named in connections.yaml)"]
+        conn["SlackConnection, GitHostConnection<br/>(named in config/*.yaml)"]
         secret["Secret<br/>(reference to Secret Manager)"]
         model["gemini()<br/>(model)"]
     end
@@ -210,7 +210,7 @@ gitlab = GitHostConnection("gitlab.com", token=Secret("gitlab-read-token"))
 wants; a file says what that is:
 
 ```yaml
-# connections.yaml - names of secrets only, so the file is committed
+# names of secrets only, so the file is committed
 connections:
   slack/main:
     type: slack
@@ -223,21 +223,99 @@ connections:
 ```
 
 ```python
-connections = Connections.from_file("connections.yaml")
+settings = Settings.load("config")                    # the usual way: connections are a section of the settings
+settings.connection("gitlab/main", GitHostConnection)
+
+connections = Connections.from_file("connections.yaml")   # or a file of their own
 SlackBot(agent=assistant, connection=connections["slack/main"])
-connections.get("gitlab/main", GitHostConnection)     # the same, with the kind checked
 ```
 
 A component also takes just the name: `SlackBot(agent, connection="slack/main")`,
-`GitRepositoryToolset(..., connections=["gitlab/main"])`, or `"connections":
-["gitlab/main"]` in `repos.json`. The name is looked up in the file that the
-environment variable `ADK_CONNECTIONS` points to, so a laptop, staging and production
-run the same flow with different files. An unknown name, a connection of the wrong
-kind and a misspelt setting are errors when the flow is assembled, not on the first
-question.
+`GitRepositoryToolset(..., connections=["gitlab/main"])`. The name is looked up in the
+registry of the process, which `Settings.load` sets. An unknown name, a connection of
+the wrong kind and a misspelt setting are errors when the flow is assembled, not on
+the first question.
 
 A connection is not a store of end users' OAuth tokens. For that Google has its own
 mechanisms (ADK's auth classes, Agent Identity auth providers); see `docs/FINDINGS.md`.
+
+### Settings and profiles — one flow, several environments
+
+`Settings` reads the settings of a flow from a directory of YAML files and layers them
+the way Spring Boot does. It is built on the `pydantic-settings` library.
+
+```
+config/
+  default.yaml     everything the environments share
+  dev.yaml         only what differs in the profile "dev"
+  prod.yaml
+```
+
+```python
+settings = Settings.load("config")           # profile from the environment variable ADK_PROFILE, if set
+settings = Settings.load("config", "dev")    # or named in code
+
+repositories = settings.git_toolset()                          # GitRepositoryToolset over `repositories`
+analyst = bigquery_analyst(settings.bigquery.dataset, about=settings.bigquery.about)
+SlackBot(agent=assistant, connection="slack/main")             # what the name means is in the settings
+```
+
+Where a value comes from, highest priority first:
+
+| # | Source | Meant for |
+|---|---|---|
+| 1 | keyword arguments of `Settings.load(...)` | tests |
+| 2 | environment variables `FLOW_...` | one value in one deployment |
+| 3 | `config/<profile>.yaml` | an environment |
+| 4 | `config/default.yaml` | what all environments share |
+| 5 | defaults in the classes | |
+
+The files are merged key by key at every depth, so a profile repeats only what it
+changes. That is why repositories and connections are mappings by name, not lists:
+
+```yaml
+# default.yaml                                 # dev.yaml
+connections:                                   connections:
+  slack/main:                                    slack/main:
+    type: slack                                    app_token: slack-dev-app-token
+    app_token: slack-bot-app-token                 bot_token: slack-dev-bot-token
+    bot_token: slack-bot-bot-token               gitlab/main:
+  gitlab/main:                                     token: gitlab-dev-read-token
+    type: git_host                             repositories:
+    host: gitlab.com                             shop-app:
+    token: gitlab-read-token                       ref: test
+repositories:                                  bigquery:
+  shop-app:                                      dataset: acme-test.sales
+    url: https://gitlab.com/acme/shop-app.git
+    connection: gitlab/main
+bigquery:
+  dataset: acme-data.sales
+```
+
+A connection keeps its name in every profile and only what it points at changes, so
+the code of a flow never mentions an environment. What differs between environments
+usually splits like this: *how to reach a system* (host, secrets) is a connection;
+*what to work with* (repositories, a branch, a dataset) is a setting of the flow.
+
+| Section | Keys |
+|---|---|
+| `connections` | name → a connection (above) |
+| `repositories` | name → `url`, `ref` (branch or tag), `description`, `connection` (name of a `git_host` connection; none clones anonymously) |
+| `git` | `cache_dir`, `allow_http` |
+| `bigquery` | `dataset`, `about` |
+
+A variable addresses a nested key with two underscores: `FLOW_BIGQUERY__DATASET=acme-test.sales`,
+`FLOW_REPOSITORIES__SHOP-APP__REF=hotfix`. Names are matched without regard to case. A
+misspelt key in a file, or below the first level of a variable, is an error; a
+variable whose first part matches no section is ignored.
+
+A flow with settings of its own subclasses `Settings` and adds fields; they are layered
+the same way: `class ShopSettings(Settings): greeting: str = "hello"`.
+
+This folder has one profile-less configuration, [`config/default.yaml`](config/default.yaml);
+`repo_assistant`, `slack_assistant` and the Slack bot read it. The layering itself is
+exercised on fixture files by `tests/settings/test_settings.py`, which also loads
+`config/` with every profile found there and assembles the flow's parts.
 
 ### `GitRepositoryToolset` — git repositories as a knowledge base
 
@@ -257,7 +335,8 @@ a developer does and cites `repository/path:line`.
 | `allow_http` | Accept `http://` URLs. For tests against a local git server only |
 
 ```python
-toolset = GitRepositoryToolset.from_file("repos.json")   # the same settings from JSON
+toolset = Settings.load("config").git_toolset()          # from the layered settings
+toolset = GitRepositoryToolset.from_file("repos.json")   # or the constructor's settings from one JSON file
 toolset.prefetch()                                       # clone now, not on the first question
 ```
 
@@ -476,18 +555,11 @@ repositories = GitRepositoryToolset(
 )
 ```
 
-The same as a JSON file, for a list that changes without a code change
-(`GitRepositoryToolset.from_file("repos.json")`):
-
-```json
-{
-  "repositories": [{"name": "shop-app", "url": "https://gitlab.com/acme/shop-app.git"}],
-  "connections": ["gitlab/main"]
-}
-```
-
-`"gitlab/main"` is a name in the connections file (`ADK_CONNECTIONS`). The settings can
-also be written in place: `"connections": [{"host": "gitlab.com", "token": "gitlab-read-token"}]`.
+The same from the settings, where a profile can change a branch or a token without a
+code change: `repositories = Settings.load("config").git_toolset()` (see
+[settings and profiles](#settings-and-profiles--one-flow-several-environments)).
+`GitRepositoryToolset.from_file("repos.json")` still reads the constructor's settings
+from one JSON file.
 
 ### 8. A different model or session store
 
@@ -564,7 +636,7 @@ uv run python examples/ask.py --agent examples.pipeline "How does the page show 
 
 ### The Slack bot on a laptop
 
-The bot runs as the connection `slack/main` of `connections.yaml`; its tokens are read
+The bot runs as the connection `slack/main` of `config/`; its tokens are read
 from Secret Manager with your gcloud login, exactly as in the cloud.
 
 ```bash
@@ -652,9 +724,10 @@ What the script sets up, and what a flow of your own needs in the same way:
 paying: `gcloud run services delete slack-bot --region us-central1`.
 
 To add a private repository to the deployed bot: create the token secret, add a
-`git_host` connection to `connections.yaml`, name it in `"connections"` in
-`repo_assistant/repos.json`, set `ADK_CONNECTIONS=/app/connections.yaml` in the deploy
-script, add the secret's name to the loop that grants `secretAccessor` there, redeploy.
+`git_host` connection and the repository (with `connection:`) to `config/default.yaml`,
+add the secret's name to the loop that grants `secretAccessor` in the deploy script,
+redeploy. To run the deployed bot with a profile, add `ADK_PROFILE=<name>` to
+`--set-env-vars` there.
 
 On Cloud Run the file system is memory: clones count against the memory limit and are
 made again after a restart. Keep to small repositories or raise `--memory`.
@@ -686,11 +759,15 @@ Checked on 2026-12-17 with google-adk 2.16.1.
 | `data_analyst` in Agent Runtime with `--extra_packages` | pass: answered a BigQuery question |
 | Slack bot in Cloud Run, tokens read from Secret Manager by name | pass: a direct message that needed both specialists (before connections were introduced) |
 | Connections: the registry file, lookup by name, wrong kind, misspelt setting, both forms of the settings | pass (checks run in a script, not kept as a test) |
-| Slack bot started on a laptop with `slack/main` from `connections.yaml` | pass: "connected to Slack"; no question was asked |
-| `tests/gitlab/test.sh` with the token given as the named connection `gitlab/local` | pass |
+| Layered settings: default, profile, environment variables, arguments; merge by key; errors for a missing profile, a misspelt key, a connection of the wrong kind | pass (`tests/settings/test_settings.py`, on fixture files) |
+| `slack_assistant` configured from `config/default.yaml`, asked a question that needed both specialists | pass (`examples/ask.py --agent slack_assistant`) |
+| Slack bot started on a laptop with `slack/main` from `config/` | pass: "connected to Slack"; no question was asked |
+| Slack bot image with a connections file in Cloud Run | pass for the previous layout (`connections.yaml`): "connected to Slack" |
+| `tests/gitlab/test.sh` configured from `tests/gitlab/config`; `--secret-manager` as a profile that repoints the connection | pass, both |
 
-Not verified: the Slack bot image with `connections.yaml` in Cloud Run (not redeployed since); a private
-repository named in `repos.json` by connection name in a deployment; example 8 (another model, a persistent session service); private GitHub repositories; a private
+Not verified: the Slack bot image with `config/` and `pydantic-settings` in Cloud Run (not redeployed since);
+`examples/data_analyst` in Agent Runtime with `pydantic-settings` in its requirements (not redeployed since);
+a real second profile for `agent/config` (there is one environment); example 8 (another model, a persistent session service); private GitHub repositories; a private
 repository in Cloud Run; `GitRepositoryToolset` in Agent Runtime (expected to fail for
 lack of `git`, concluded from the image template, not tried); the examples in the
 browser UI of `adk web` (they were called from the terminal).
@@ -704,6 +781,7 @@ browser UI of `adk web` (they were called from the terminal).
 | The model call fails in an agent of your own or in YAML | Seen with the model given as a plain string; most likely it is then called in `GOOGLE_CLOUD_LOCATION`, where the default model is not served (cause not examined). `model=gemini()` calls the `global` endpoint and works |
 | `Blocked key 'args'` in `adk web` | A YAML agent with a custom toolset; use `adk run` |
 | A repository question fails with `HTTP Basic: Access denied` | The token of that host is wrong or expired, or the `host` of the connection does not match the URL (a port is part of the host) |
-| `ConnectionSettingsError: ... ADK_CONNECTIONS is not set` | A connection was given by name; set the variable to the path of a connections file, or pass the object |
+| `ConnectionSettingsError: ... no registry is in use` | A connection was given by name before the settings were loaded; call `Settings.load` first, or pass the object |
+| `Settings file ...yaml does not exist` | `ADK_PROFILE` names a profile that has no file in the config directory |
 | The bot is silent in Slack | Two processes hold the app's socket, or the app is not invited to the channel. Check the logs for "connected to Slack" |
 | `This is WSL bash` from a script | PowerShell's `bash` is WSL; use `scripts\sh <script>` |

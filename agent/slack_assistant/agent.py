@@ -10,10 +10,8 @@ Slack itself is not here: `agent/slack_bot` puts this agent into Slack. That kee
 agent testable without Slack (`adk web`, choose `slack_assistant`).
 """
 
-import os
-
 from adk_components import bigquery_analyst, coordinator, repository_expert
-from repo_assistant.agent import repositories  # the same knowledge base, the same clones
+from repo_assistant.agent import repositories, settings  # the same knowledge base, the same clones
 
 root_agent = coordinator(
     name="slack_assistant",
@@ -22,9 +20,9 @@ root_agent = coordinator(
     specialists=[
         repository_expert(repositories),
         bigquery_analyst(
-            # A public demo dataset: a fictional online shop.
-            dataset=os.environ.get("BIGQUERY_DATASET", "bigquery-public-data.thelook_ecommerce"),
-            about="an online shop: orders, order items, products, users, events, inventory",
+            # Which dataset is a setting (agent/config), so a profile can point at test data.
+            dataset=settings.bigquery.dataset,
+            about=settings.bigquery.about,
         ),
     ],
 )

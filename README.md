@@ -132,7 +132,7 @@ not per user. Details, scope options and where to look: `docs/MEMORY.md`.
 ## Repository assistant
 
 Answers questions about the code of the repositories listed in
-`agent/repo_assistant/repos.json`: clones them (shallow, with submodules), then lists,
+`agent/config/default.yaml`: clones them (shallow, with submodules), then lists,
 searches and reads files, and cites `repository/path:line`. Private repositories use a
 read-only token taken from an environment variable. It runs locally; details, the plan
 and the integration test with GitLab in Docker are in `agent/repo_assistant/README.md`.
@@ -211,4 +211,4 @@ Memory Bank, Cloud Trace. Data sources: BigQuery, GitHub, Google Docs, Slack, Ji
 - [x] Low-code variant (Langflow on Google Cloud) — `lowcode/`, stages 1-4 done and running on Cloud Run; its Slack bot was verified locally only
 - [ ] Repository assistant (a second ADK agent: git repositories with submodules as a knowledge base) — `agent/repo_assistant/`, stages 1-2 of 6 done (local; public and private repositories, tested against GitLab in Docker)
 - [x] Slack bot on ADK (Socket Mode; coordinator agent over the repository assistant and a BigQuery analyst) — `agent/slack_bot/`, `agent/slack_assistant/`; runs in Cloud Run (`scripts/51-deploy-slack-bot.sh`, always-on, about 1.7 USD/day) and answers in Slack
-- [x] Component library for ADK agents (`Secret`, named connections, git knowledge base, BigQuery analyst, coordinator, Slack bot) — `agent/adk_components/`, guide in `agent/README.md`; the repository assistant and the Slack bot are compositions of it; one example (`agent/examples/data_analyst`) runs in Agent Runtime, scaled to zero
+- [x] Component library for ADK agents (`Secret`, named connections, layered settings with profiles, git knowledge base, BigQuery analyst, coordinator, Slack bot) — `agent/adk_components/`, guide in `agent/README.md`; the repository assistant and the Slack bot are compositions of it; one example (`agent/examples/data_analyst`) runs in Agent Runtime, scaled to zero

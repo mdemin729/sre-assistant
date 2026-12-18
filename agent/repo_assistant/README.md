@@ -11,9 +11,10 @@ Stages 1 and 2 of the plan below: it runs locally and reads public and private r
 The agent is a composition of two components of the library in
 [`agent/adk_components`](../README.md); `agent.py` here is ten lines.
 
-- `repos.json` holds the settings of the `GitRepositoryToolset` component:
-  `repositories` (`name`, `url` over HTTPS, optional `ref` — branch or tag — and
-  `description`, which the agent uses to choose a repository) and `connections`.
+- `agent/config/default.yaml` holds the settings: `repositories` (by name: `url` over
+  HTTPS, optional `ref` — branch or tag — `description`, which the agent uses to
+  choose a repository, and `connection` for a private host) and `connections`. A
+  profile file next to it (`ADK_PROFILE`) overrides single keys, e.g. a branch.
 - `adk_components/git/store.py` clones a repository on first use into
   `agent/.repo-cache/<name>` (shallow, `--recurse-submodules --shallow-submodules`) and
   reuses the clone on later runs and across restarts.
@@ -30,17 +31,19 @@ gitlab.com are rewritten to HTTPS; other protocols are refused.
 
 ## Private repositories
 
-`connections` in `repos.json` lists the private hosts, each with the name of a secret in
-Secret Manager that holds a read-only access token (GitLab: a personal, group or project access token with
+`connections` in `agent/config/default.yaml` describes the private hosts, each with the
+name of a secret in Secret Manager that holds a read-only access token (GitLab: a personal, group or project access token with
 the `read_repository` scope; GitHub: a fine-grained token with read access to contents):
 
-```json
-"connections": [{"host": "gitlab.com", "token": "gitlab-read-token"},
-                {"host": "github.com", "token": "github-read-token"}]
+```yaml
+connections:
+  gitlab/main: {type: git_host, host: gitlab.com, token: gitlab-read-token}
+repositories:
+  shop-app: {url: "https://gitlab.com/acme/shop-app.git", connection: gitlab/main}
 ```
 
 The value is read with Application Default Credentials when git needs it, locally and
-in the cloud alike. It is never written to `repos.json`, to the git configuration or
+in the cloud alike. It is never written to the settings files, to the git configuration or
 into the clone: it is placed in the environment of the git child process, and git asks
 for it through a credential helper that prints that variable. One token serves every
 repository and submodule on the same host. For tests a token may instead come from an
@@ -85,8 +88,9 @@ Settings (environment variables):
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `REPO_ASSISTANT_CONFIG` | `repo_assistant/repos.json` | the list of repositories |
-| `REPO_ASSISTANT_CACHE` | `agent/.repo-cache` | where the clones live |
+| `ADK_PROFILE` | none | the profile: `agent/config/<profile>.yaml` is laid over `default.yaml` |
+| `FLOW_GIT__CACHE_DIR` | `agent/.repo-cache` | where the clones live |
+| `FLOW_REPOSITORIES__<NAME>__REF` | as in the files | the branch or tag of one repository |
 
 ## Safety
 

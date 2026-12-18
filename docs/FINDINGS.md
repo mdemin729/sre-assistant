@@ -458,7 +458,14 @@ package and not run.
    state neither its launch stage nor its price, and they contradict each other on
    whether a role can be granted on a single parameter. Not used; open question.
 6. **Decision.** The library adds typed connections (`SlackConnection`,
-   `GitHostConnection`) and a registry read from a file (`agent/connections.yaml`,
-   or the file named by `ADK_CONNECTIONS`). The file holds secret names only. OAuth on
+   `GitHostConnection`) and a registry that is a section of the flow's settings
+   (`agent/config/*.yaml`, item 7). The files hold secret names only. OAuth on
    behalf of users is left to items 2 and 3 and is not built: no token store, no
    refresh logic, no consent screen of our own.
+7. **Settings per environment: nothing in ADK, so `pydantic-settings` was added**
+   (2.16.4, package inspected on 2026-12-18; the owner's decision, the one library in
+   the Google variant that is not Google's). `YamlConfigSettingsSource` takes a list of
+   files and merges them at every depth with `deep_merge=True`; sources are ordered in
+   `settings_customise_sources`. Behaviour found by test: an environment variable
+   whose first part matches no field is ignored even with `extra="forbid"`, while a
+   misspelt nested key is an error; variable names are matched case-insensitively.

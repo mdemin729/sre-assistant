@@ -13,6 +13,9 @@ dependencies = [
     "google-cloud-bigquery>=3",
     # Secret Manager client, needed by ADK's SecretManagerClient (adk_components.Secret).
     "google-cloud-secret-manager>=2",
+    # Layered settings with profiles (adk_components.Settings). Not a Google library:
+    # allowed by name in CLAUDE.md.
+    "pydantic-settings>=2.16",
 ]
 
 # This is an application, not a library: uv only manages the virtualenv, nothing is built.

@@ -20,7 +20,7 @@ it wants and the environment says what that is:
     connections = Connections.from_file("connections.yaml")
     SlackBot(agent=assistant, connection=connections["slack/main"])
 
-connections.yaml:
+connections.yaml (the same mapping is the `connections` section of the settings):
 
     connections:
       slack/main:
@@ -33,15 +33,15 @@ connections.yaml:
         token: gitlab-read-token
 
 A component also accepts just the name (`connection="slack/main"`); it is then looked
-up in the default registry: the file named by the environment variable ADK_CONNECTIONS.
-A laptop, staging and production can so point the same flow at different files.
+up in the default registry. Normally that is the `connections` section of the flow's
+settings (`Settings.load`, see settings.py), where a profile per environment says what
+each name points at; `Connections.from_file(...).use_as_default()` sets it by hand.
 
 What a connection deliberately is NOT: a store of OAuth tokens of end users. That is
 the job of Google's own mechanisms (ADK's auth classes, Agent Identity auth providers);
 see docs/FINDINGS.md.
 """
 
-import os
 from pathlib import Path
 from typing import Annotated, Literal, TypeVar
 
@@ -49,9 +49,6 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
 from .secrets import Secret
-
-REGISTRY_VARIABLE = "ADK_CONNECTIONS"
-
 
 class ConnectionSettingsError(Exception):
     """A connection is missing, of the wrong kind, or its settings are invalid."""
@@ -107,7 +104,8 @@ class GitHostConnection(Connection):
 
 
 # The kinds a file may contain. pydantic picks the class by the `type` field.
-_AnyConnection = TypeAdapter(Annotated[SlackConnection | GitHostConnection, Field(discriminator="type")])
+AnyConnection = Annotated[SlackConnection | GitHostConnection, Field(discriminator="type")]
+_AnyConnection = TypeAdapter(AnyConnection)
 
 C = TypeVar("C", bound=Connection)
 
@@ -141,14 +139,19 @@ class Connections:
 
     @classmethod
     def default(cls) -> "Connections":
-        """The registry of this environment: the file named by ADK_CONNECTIONS."""
-        path = os.environ.get(REGISTRY_VARIABLE)
-        if not path:
+        """The registry that names are looked up in; see `use_as_default`."""
+        if _default is None:
             raise ConnectionSettingsError(
-                f"A connection was referred to by name, but {REGISTRY_VARIABLE} is not set. "
-                "Set it to the path of a connections file, or pass a connection object."
+                "A connection was referred to by name, but no registry is in use. "
+                "Load the settings first (Settings.load), or pass a connection object."
             )
-        return cls.from_file(path)
+        return _default
+
+    def use_as_default(self) -> "Connections":
+        """Makes this the registry of the process. `Settings.load` calls it."""
+        global _default  # noqa: PLW0603
+        _default = self
+        return self
 
     def names(self) -> list[str]:
         return sorted(self._items)
@@ -170,6 +173,9 @@ class Connections:
                 f"Connection '{name}' in {self.source} is a {type(item).__name__}, but a {kind.__name__} is needed here"
             )
         return item
+
+
+_default: Connections | None = None
 
 
 def resolve(value: "Connection | dict | str", kind: type[C]) -> C:

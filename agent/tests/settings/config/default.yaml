@@ -1,0 +1,20 @@
+# Fixture for test_settings.py: what all profiles share.
+connections:
+  slack/main:
+    type: slack
+    app_token: slack-app-token
+    bot_token: slack-bot-token
+  gitlab/main:
+    type: git_host
+    host: gitlab.com
+    token: gitlab-read-token
+repositories:
+  shop-app:
+    url: https://gitlab.com/acme/shop-app.git
+    description: The online shop.
+    connection: gitlab/main
+  docs:
+    url: https://github.com/acme/docs.git
+bigquery:
+  dataset: acme-data.sales
+  about: orders and revenue

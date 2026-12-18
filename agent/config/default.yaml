@@ -1,0 +1,29 @@
+# Settings of the agents in this folder (see adk_components/settings.py).
+# This file is what every environment shares; config/<profile>.yaml holds only what a
+# profile changes and is chosen with the environment variable ADK_PROFILE.
+# Only NAMES of secrets in Secret Manager appear here, never values.
+
+connections:
+  slack/main:
+    type: slack
+    app_token: slack-bot-app-token      # created by scripts/50-slack-bot-secrets.sh
+    bot_token: slack-bot-bot-token
+  # A private git host would look like this; a repository then names it in `connection`.
+  # gitlab/main:
+  #   type: git_host
+  #   host: gitlab.com
+  #   token: gitlab-read-token
+
+# The knowledge base of the repository assistant.
+repositories:
+  adk-python:
+    url: https://github.com/google/adk-python.git
+    description: "Google Agent Development Kit (ADK) for Python: the framework this agent is built with."
+  submodule-example:
+    url: https://github.com/githubtraining/example-dependency.git
+    description: A tiny project that pulls in a JavaScript dependency as a git submodule (directory js/).
+
+# The data of the BigQuery analyst: a public demo dataset, a fictional online shop.
+bigquery:
+  dataset: bigquery-public-data.thelook_ecommerce
+  about: "an online shop: orders, order items, products, users, events, inventory"

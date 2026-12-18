@@ -1,0 +1,13 @@
+# Settings of the GitLab integration test (test_private.py loads this directory).
+connections:
+  gitlab/local:
+    type: git_host
+    host: localhost:8939
+    token: {env: GITLAB_READER_TOKEN}   # an environment variable, set by test.sh from .env
+repositories:
+  shop-app:
+    url: http://localhost:8939/demo/shop-app.git
+    description: Private test project on the local GitLab; its pricing rules come from a private submodule (vendor/pricing-lib).
+    connection: gitlab/local
+git:
+  allow_http: true
