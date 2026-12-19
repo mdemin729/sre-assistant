@@ -303,6 +303,47 @@ usually splits like this: *how to reach a system* (host, secrets) is a connectio
 | `repositories` | name → `url`, `ref` (branch or tag), `description`, `connection` (name of a `git_host` connection; none clones anonymously) |
 | `git` | `cache_dir`, `allow_http` |
 | `bigquery` | `dataset`, `about` |
+| `sessions` | `store` (`memory`, `sqlite`, `agent_platform`), `path` (sqlite file), `agent_engine` (instance id or resource name), `ttl_days` (agent_platform; 30) |
+
+### Sessions — where dialogues are kept
+
+ADK keeps a dialogue in a *session* and reaches the store through one interface,
+`BaseSessionService` (think of a Spring Data repository with several back ends).
+`settings.session_service()` builds the one the `sessions` section names:
+
+| `store` | What it is | Use it for |
+|---|---|---|
+| `memory` | `InMemorySessionService`; gone with the process | unit tests |
+| `sqlite` | `SqliteSessionService`, a local file (default `.adk/sessions.db` next to `config/`); needs no extra package, and is what `adk web` uses for itself | a laptop, integration tests |
+| `agent_platform` | `VertexAiSessionService`: the managed Sessions service of Agent Platform. Sessions live under an Agent Runtime instance; an empty one is enough (`scripts/session-store-id.sh` creates it) | Cloud Run and anything else outside Agent Runtime |
+
+```yaml
+# config/default.yaml               # a deployment overrides it with variables:
+sessions:                           # FLOW_SESSIONS__STORE=agent_platform
+  store: sqlite                     # FLOW_SESSIONS__AGENT_ENGINE=<instance id>
+```
+
+An agent deployed to Agent Runtime needs none of this: the runtime gives it managed
+sessions by itself. The section matters where *your* process runs the agent
+(`SlackBot`, a script).
+
+The stores differ in ways a flow must not depend on, so the library evens them out:
+
+- **Session ids.** The managed service accepts lowercase letters, digits and hyphens,
+  starting with a letter, 63 characters at most; the local stores accept anything.
+  `SlackBot` builds ids that fit the strictest (`slack-c0ab12cde-1797478636-319439`).
+- **Concurrent writes to one session.** SQLite refuses the second (`StaleSessionError`),
+  the managed service stores both interleaved, memory accepts anything. `SlackBot`
+  answers the messages of one thread one after another.
+- **Lifetime.** The managed service deletes a session `ttl_days` after it was created
+  (its own default is 365); the local stores keep sessions until deleted.
+- **`user:` and `app:` state** is shared across sessions only by the local stores; the
+  managed service keeps it as plain session state. The library does not use it.
+
+Why not rely on Google Cloud locally: the managed service has no emulator, needs the
+network and a standing instance, and local experiments would land among real
+dialogues. It is tested on purpose and on request: `tests/sessions/test_sessions.py
+--cloud <instance id>`.
 
 A variable addresses a nested key with two underscores: `FLOW_BIGQUERY__DATASET=acme-test.sales`,
 `FLOW_REPOSITORIES__SHOP-APP__REF=hotfix`. Names are matched without regard to case. A
@@ -392,11 +433,13 @@ SlackBot(agent, connection=SlackConnection(...) or "slack/main", session_service
 ```
 
 Answers direct messages and mentions in channels it was invited to; never joins a
-conversation uninvited. One Slack thread is one ADK session. Before answering in a
+conversation uninvited. One Slack thread is one ADK session, shared by everybody who
+writes in it (the agent is told who wrote each message). Before answering in a
 thread it reads the thread from Slack and hands the agent the messages it has not
 seen. Converts the model's Markdown to Slack formatting. Uses Socket Mode: an outbound
 WebSocket, so the process needs no public address. Sessions are kept in memory unless
-a `session_service` is given. The Slack app's settings and scopes:
+a `session_service` is given; `settings.session_service()` builds one from the
+`sessions` section (above), and with a lasting store a dialogue survives a restart. The Slack app's settings and scopes:
 [`slack_bot/README.md`](slack_bot/README.md).
 
 ### `gemini` — the model
@@ -566,13 +609,12 @@ from one JSON file.
 ```python
 analyst = bigquery_analyst("acme-data.sales", model=gemini("<model id>", location="<region>"))
 
-SlackBot(agent=assistant, connection=...,
-         session_service=VertexAiSessionService(project=..., location=..., agent_engine_id=...))
+SlackBot(agent=assistant, connection=..., session_service=settings.session_service())
 ```
 
-Every agent factory takes `model=`. `session_service` takes any ADK session service;
-with the one above (from `google.adk.sessions`) the dialogues would outlive a restart.
-Neither line has been run.
+Every agent factory takes `model=`; that line has not been run. `session_service`
+takes any ADK session service; the settings choose it (section "Sessions" above), and
+this is how `slack_bot` runs.
 
 ### 9. Without Python: Agent Config (YAML)
 
@@ -746,7 +788,7 @@ Every role the scripts grant is recorded in [`docs/IAM.md`](../docs/IAM.md).
 
 ## What is verified
 
-Checked on 2026-12-17 with google-adk 2.16.1.
+Checked on 2026-12-17 and 2026-12-18 with google-adk 2.16.1.
 
 | Check | Result |
 |---|---|
@@ -763,11 +805,15 @@ Checked on 2026-12-17 with google-adk 2.16.1.
 | `slack_assistant` configured from `config/default.yaml`, asked a question that needed both specialists | pass (`examples/ask.py --agent slack_assistant`) |
 | Slack bot started on a laptop with `slack/main` from `config/` | pass: "connected to Slack"; no question was asked |
 | Slack bot image with a connections file in Cloud Run | pass for the previous layout (`connections.yaml`): "connected to Slack" |
+| Slack bot image with `config/` and `pydantic-settings` in Cloud Run | pass: "connected to Slack"; no question was asked |
+| `examples/data_analyst` in Agent Runtime with `pydantic-settings` in its requirements | pass: answered a BigQuery question |
+| Sessions in memory and in SQLite: one session per thread, thread context, a new process continues the dialogue, simultaneous messages | pass (`tests/sessions/test_sessions.py`; a fake Slack and an agent without a model) |
+| The same against the managed Sessions service, in an empty Agent Runtime instance | pass (`tests/sessions/test_sessions.py --cloud <id>`, run with the owner's credentials) |
+| Slack bot in Cloud Run with `sessions.store: agent_platform` | deployed, "connected to Slack"; a dialogue across a restart, under the bot's own identity and its conditional role, **not yet checked** |
 | `tests/gitlab/test.sh` configured from `tests/gitlab/config`; `--secret-manager` as a profile that repoints the connection | pass, both |
 
-Not verified: the Slack bot image with `config/` and `pydantic-settings` in Cloud Run (not redeployed since);
-`examples/data_analyst` in Agent Runtime with `pydantic-settings` in its requirements (not redeployed since);
-a real second profile for `agent/config` (there is one environment); example 8 (another model, a persistent session service); private GitHub repositories; a private
+Not verified: a real second profile for `agent/config` (there is one environment);
+example 8 with another model; what an idle session store costs (expected nothing; to be read from billing); private GitHub repositories; a private
 repository in Cloud Run; `GitRepositoryToolset` in Agent Runtime (expected to fail for
 lack of `git`, concluded from the image template, not tried); the examples in the
 browser UI of `adk web` (they were called from the terminal).
@@ -783,5 +829,7 @@ browser UI of `adk web` (they were called from the terminal).
 | A repository question fails with `HTTP Basic: Access denied` | The token of that host is wrong or expired, or the `host` of the connection does not match the URL (a port is part of the host) |
 | `ConnectionSettingsError: ... no registry is in use` | A connection was given by name before the settings were loaded; call `Settings.load` first, or pass the object |
 | `Settings file ...yaml does not exist` | `ADK_PROFILE` names a profile that has no file in the config directory |
+| `PermissionDenied` on sessions in the bot's logs | The identity lacks `roles/aiplatform.sessionUser`, or its condition does not match: the owner of the bot's sessions must start with `slack-` (`docs/IAM.md`) |
+| `StaleSessionError` | Two writers appended to one session at once (SQLite). `SlackBot` serialises a thread; a script of your own must do the same |
 | The bot is silent in Slack | Two processes hold the app's socket, or the app is not invited to the channel. Check the logs for "connected to Slack" |
 | `This is WSL bash` from a script | PowerShell's `bash` is WSL; use `scripts\sh <script>` |

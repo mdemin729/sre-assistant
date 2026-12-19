@@ -7,7 +7,8 @@
 #   * component-library example: the agent `example-data-analyst` in Agent Runtime
 #     with its role binding;
 #   * Slack bot on ADK: the Cloud Run service `slack-bot`, its two secrets (the Slack
-#     tokens), its service account with its role bindings, the custom role;
+#     tokens), its service account with its role bindings, the custom role, and the
+#     session store `slack-bot-sessions` WITH ALL DIALOGUES OF THE BOT;
 #   * low-code variant (lowcode/): the Cloud Run service `lowcode`, the Cloud SQL
 #     instance `lowcode-db` WITH ALL FLOWS, USERS AND CHAT HISTORY stored in it, the
 #     `lowcode-*` secrets, the Memory Bank instance `lowcode-memory` with its memories,
@@ -90,6 +91,9 @@ delete_agent() {  # delete_agent <display name> <role of its identity>...
 delete_agent sre-assistant roles/mcp.toolUser roles/logging.viewer roles/monitoring.viewer
 # The component-library example (scripts/52-deploy-example-agent.sh).
 delete_agent example-data-analyst roles/bigquery.jobUser
+# The Slack bot's session store (scripts/session-store-id.sh): an instance without code
+# and without an identity of its own, so there are no roles to remove here.
+delete_agent slack-bot-sessions
 
 step "Cloud Run services"
 for service in web patient slack-bot lowcode; do
@@ -145,6 +149,10 @@ unbind() {  # unbind <service account name> <role>...
 
 step "Project-level IAM bindings of the Slack bot and of the low-code runtime"
 unbind slack-bot "projects/${PROJECT_ID}/roles/geminiCaller" roles/bigquery.jobUser
+# This one has a condition (51-deploy-slack-bot.sh); --all removes it whatever it is.
+try gcloud projects remove-iam-policy-binding "${PROJECT_ID}" \
+  --member="serviceAccount:slack-bot@${PROJECT_ID}.iam.gserviceaccount.com" \
+  --role="roles/aiplatform.sessionUser" --all --quiet >/dev/null
 unbind lowcode-langflow roles/aiplatform.user roles/bigquery.jobUser roles/cloudsql.client \
   roles/telemetry.writer roles/monitoring.metricWriter roles/logging.logWriter \
   roles/serviceusage.serviceUsageConsumer

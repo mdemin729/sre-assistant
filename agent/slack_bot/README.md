@@ -43,8 +43,15 @@ Everything is assembled from the component library in
 - a direct message to the app;
 - a mention (`@app`) in a channel the app was invited to; the answer goes into a thread.
 
-One Slack thread is one ADK session; direct messages without a thread share one session
-per day. Sessions are kept in memory: a restart forgets the dialogues.
+One Slack thread is one ADK session, shared by everybody who writes in it; direct
+messages without a thread share one session per day.
+
+Where the sessions are kept is the `sessions` section of `agent/config` (see
+`agent/README.md`, "Sessions"): a local SQLite file (`agent/.adk/sessions.db`) when run
+on a laptop, the managed Sessions service of Agent Platform in Cloud Run. Either way a
+restart or a new revision keeps the dialogues. In the cloud a session is deleted 30
+days after it was created; a thread older than that starts a new session and the bot
+reads the thread from Slack again.
 
 ## Slack app
 
@@ -112,7 +119,8 @@ message to one of the two.
 
 ## Known limits
 
-- Sessions are in memory: a restart or a new revision forgets the dialogues.
+- The list of Slack events already handled is in memory: an event that Slack delivers a
+  second time right across a restart would be answered twice.
 - The repositories are cloned into the container's file system, which on Cloud Run is
   memory, and are cloned again after every restart. Fine for the two small demo
   repositories; see the plan in `agent/repo_assistant/README.md` for more.

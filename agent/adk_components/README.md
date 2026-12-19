@@ -13,7 +13,7 @@ This file keeps the design notes: why the library exists next to ADK, and how to
 |---|---|
 | `secrets.py` | `Secret`, `SecretError` |
 | `connections.py` | `SlackConnection`, `GitHostConnection`, `Connections` (the named registry) |
-| `settings.py` | `Settings`: layered YAML settings with profiles (on `pydantic-settings`) |
+| `settings.py` | `Settings`: layered YAML settings with profiles (on `pydantic-settings`), including where sessions are kept (`session_service()`) |
 | `models.py` | `gemini`, `default_model` |
 | `git/store.py`, `git/toolset.py`, `git/agent.py` | the clone store, `GitRepositoryToolset`, `repository_expert` |
 | `bigquery.py` | `bigquery_readonly_toolset`, `bigquery_analyst` |

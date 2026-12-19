@@ -1,0 +1,3 @@
+# Fixture of tests/sessions: the store is chosen per test with FLOW_SESSIONS__... variables.
+sessions:
+  store: memory

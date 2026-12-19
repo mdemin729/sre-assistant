@@ -1,6 +1,8 @@
 # Installed into the Slack bot's container image (agent/Dockerfile).
 # Keep the ADK version in sync with agent/pyproject.toml / uv.lock.
 google-adk==2.16.1
+# Client of the managed Sessions service (sessions.store: agent_platform).
+google-cloud-agentplatform>=2.2
 google-cloud-bigquery>=3
 google-cloud-secret-manager>=2
 pydantic-settings>=2.15

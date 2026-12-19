@@ -469,3 +469,40 @@ package and not run.
    `settings_customise_sources`. Behaviour found by test: an environment variable
    whose first part matches no field is ignored even with `extra="forbid"`, while a
    misspelt nested key is an error; variable names are matched case-insensitively.
+
+## Session storage (docs and package read on 2026-12-18, google-adk 2.16.1)
+
+1. **What ADK ships.** `InMemorySessionService`, `SqliteSessionService` (needs only
+   `aiosqlite`, a core dependency of ADK; the default of `adk web` and `adk run`, file
+   `<agent>/.adk/session.db`), `VertexAiSessionService` (the managed Sessions service;
+   needs `google-cloud-agentplatform`), `DatabaseSessionService` (needs the `db` extra:
+   SQLAlchemy and an async driver, not installed) and an undocumented-for-Python
+   `FirestoreSessionService`. `adk deploy agent_engine` wires the managed service by
+   itself; `adk deploy cloud_run` defaults to memory.
+2. **Chosen: managed Sessions in the cloud, SQLite locally.** Sessions are GA,
+   available in us-central1, and the docs name Cloud Run as a caller. Cloud SQL would
+   add a standing charge of 9-17 USD a month and two packages; Firestore is free at
+   this size but its Python integration is undocumented.
+3. **An empty Agent Runtime instance is a session store.** Created with one POST to
+   `reasoningEngines` with a display name and no code (`scripts/session-store-id.sh`).
+   Price read: storage 0.30 USD per GiB-month plus operations; the pricing page could
+   not be opened in full, so "an idle instance costs nothing" is expected, not
+   confirmed.
+4. **Session ids are restricted**: up to 63 characters of lowercase letters, digits
+   and hyphens, starting with a letter. ADK's own check is looser than the API's. A
+   Slack timestamp has a dot, so the bot normalises its ids.
+5. **A session belongs to one user id**; reading it with another fails. The bot
+   therefore owns a thread's session as the channel (`slack-<channel>`), not as the
+   person, and tells the agent who wrote each message.
+6. **No protection against concurrent appends** in the managed service (SQLite raises
+   `StaleSessionError`); the bot serialises the messages of one thread.
+7. **Lifetime is set per session at creation** (`ttl`, default 365 days) and the
+   Runner's own auto-create passes none, so the settings wrap the service to add it.
+8. **IAM.** `roles/aiplatform.user` does not cover sessions; `sessionUser` does.
+   Roles are project-wide; the documented way to narrow them is a condition on
+   `aiplatform.googleapis.com/sessionUserId`. `ListSessions` ignores conditions.
+9. **No emulator.** The managed service is tested against the real project, on
+   request (`tests/sessions/test_sessions.py --cloud`). Verified there with the
+   owner's credentials: custom ids, state deltas, a new process continuing the
+   dialogue, deletion. `user:`/`app:` state is not shared across sessions by this
+   service (read in source), unlike the local stores.

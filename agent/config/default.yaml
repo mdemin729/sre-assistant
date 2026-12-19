@@ -14,6 +14,13 @@ connections:
   #   host: gitlab.com
   #   token: gitlab-read-token
 
+# Where dialogues are kept: a local file, so that a restart of a local bot keeps them.
+# A deployment switches to the managed Sessions service with environment variables
+# (FLOW_SESSIONS__STORE, FLOW_SESSIONS__AGENT_ENGINE; scripts/51-deploy-slack-bot.sh).
+sessions:
+  store: sqlite            # memory | sqlite | agent_platform
+  path: .adk/sessions.db   # relative to this folder's parent (agent/)
+
 # The knowledge base of the repository assistant.
 repositories:
   adk-python:

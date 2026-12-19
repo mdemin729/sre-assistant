@@ -17,7 +17,10 @@ What it answers to:
 Other channel messages are ignored, so the bot never joins a conversation uninvited.
 
 Conversations: ADK keeps the history of a dialogue in a session. One Slack thread is
-one session; a direct-message chat without threads is one session per day.
+one session, shared by everybody who writes in it; a direct-message chat without
+threads is one session per day. Where sessions are kept is the `session_service`
+argument (`Settings.session_service()`): with a lasting store a dialogue survives a
+restart of the bot.
 
 A session only contains what went through the agent, and in a channel that is just the
 messages that mention the bot. People in a thread also talk to each other, so before
@@ -34,11 +37,13 @@ import asyncio
 import logging
 import os
 import re
+import weakref
 from datetime import date
 
 from google.adk.agents.base_agent import BaseAgent
 from google.adk.runners import Runner
 from google.adk.sessions import BaseSessionService, InMemorySessionService
+from google.adk.sessions.base_session_service import GetSessionConfig
 from google.genai import types
 
 from ..connections import SlackConnection, resolve
@@ -48,6 +53,27 @@ from .client import SlackClient, to_mrkdwn
 log = logging.getLogger("adk_components.slack")
 
 MAX_ANSWER_CHARS = 12000
+# Session state key: timestamp of the newest thread message the agent already knows.
+KNOWN_UNTIL = "slack_known_until"
+
+
+def session_key(channel: str, anchor: str) -> tuple[str, str]:
+    """The (user id, session id) a conversation is stored under.
+
+    `anchor` is the thread timestamp, or the date for a direct-message chat.
+
+    The id is cut to what the strictest store accepts: Agent Platform Sessions takes
+    lowercase letters, digits and hyphens, starting with a letter, 63 characters at
+    most. A Slack timestamp ("1797478636.319439") has a dot, a channel id is uppercase.
+
+    The owner of the session is the channel, not the person: several people write in
+    one thread, and a session belongs to exactly one user id. The "slack-" prefix lets
+    an IAM condition limit the bot to its own sessions (docs/IAM.md).
+    """
+    session_id = re.sub(r"[^a-z0-9]+", "-", f"slack-{channel}-{anchor}".lower()).strip("-")
+    if len(session_id) > 63:
+        raise ValueError(f"Session id '{session_id}' is longer than 63 characters")
+    return f"slack-{channel}", session_id
 
 
 class SlackBot:
@@ -75,10 +101,10 @@ class SlackBot:
             app_token, bot_token: the short form of `connection`: the two Secret
                 references given directly.
             app_name: name the sessions are stored under; the agent's name by default.
-            session_service: where dialogues are kept. By default the memory of this
-                process: a restart forgets them (the thread in Slack then serves as the
-                history, see `thread_context`). Pass an Agent Platform session service
-                to keep them.
+            session_service: where dialogues are kept; `Settings.session_service()`
+                builds one from the settings. By default the memory of this process:
+                a restart forgets them (the thread in Slack then serves as the
+                history, see `thread_context`).
             read_threads: read unseen thread messages from Slack before answering.
             max_parallel: answers being prepared at once; further questions wait.
             working_reaction: emoji put on a message while it is being answered; None for none.
@@ -102,8 +128,11 @@ class SlackBot:
         self.slack: SlackClient | None = None
         self.bot_user_id = ""
         self.seen: list[str] = []  # recent event ids: Slack may deliver an event twice
-        # Per session: timestamp of the newest thread message the agent already knows.
-        self.known_until: dict[str, str] = {}
+        # One lock per session: two messages in one thread are answered one after the
+        # other. In parallel they would both append to the same session, which a
+        # lasting store either refuses (StaleSessionError) or stores interleaved.
+        # Weak values: a lock disappears once nobody holds or awaits it.
+        self.locks: weakref.WeakValueDictionary[str, asyncio.Lock] = weakref.WeakValueDictionary()
 
     # --- running ----------------------------------------------------------------------
 
@@ -148,11 +177,15 @@ class SlackBot:
             return
 
         if thread:
-            session_id, reply_in = f"{channel}-{thread}", thread
+            anchor, reply_in = thread, thread
         elif is_direct:
-            session_id, reply_in = f"{channel}-{date.today().isoformat()}", None
+            anchor, reply_in = date.today().isoformat(), None
         else:  # a mention in a channel: answer in a thread under it
-            session_id, reply_in = f"{channel}-{ts}", ts
+            anchor, reply_in = ts, ts
+        owner, session_id = session_key(channel, anchor)
+        if not is_direct:
+            # The session is shared by the thread, so say who is writing.
+            text = f"user {user}: {text}"
 
         log.info("question from %s in %s (session %s)", user, channel, session_id)
         if self.working_reaction:
@@ -161,28 +194,47 @@ class SlackBot:
             except Exception as exc:  # noqa: BLE001 - a missing reaction is not worth failing for
                 log.debug("reaction failed: %s", exc)
 
-        async with self.limit:
+        lock = self.locks.get(session_id)
+        if lock is None:
+            self.locks[session_id] = lock = asyncio.Lock()
+        async with lock, self.limit:
             try:
-                context = await self.thread_context(session_id, channel, thread, ts) if thread and self.read_threads else ""
-                answer = await self.ask(user, session_id, context + text)
+                known = await self.open_session(owner, session_id)
+                context = await self.thread_context(known, channel, thread, ts) if thread and self.read_threads else ""
+                answer = await self.ask(owner, session_id, context + text, known_until=ts)
             except Exception:  # noqa: BLE001 - tell the person instead of staying silent
                 log.exception("agent failed")
                 answer = "Sorry, I could not answer this: an internal error occurred."
         await self.slack.post_message(channel, to_mrkdwn(answer)[:MAX_ANSWER_CHARS], reply_in)
         log.info("answered in %s (%d characters)", channel, len(answer))
 
-    async def thread_context(self, session_id: str, channel: str, thread: str, current_ts: str) -> str:
+    async def open_session(self, owner: str, session_id: str) -> str:
+        """Makes sure the session exists; returns the timestamp of the newest thread
+        message the agent already knows ("0": none).
+
+        That mark is kept in the session's state, so it lives exactly as long as the
+        history it describes: in a lasting store both survive a restart, in memory
+        both are gone and the thread is read from Slack again.
+        """
+        key = {"app_name": self.app_name, "user_id": owner, "session_id": session_id}
+        # Only the state is needed here, not the events (the Runner reads those itself).
+        session = await self.sessions.get_session(**key, config=GetSessionConfig(num_recent_events=0))
+        if session is None:
+            session = await self.sessions.create_session(**key)
+        return session.state.get(KNOWN_UNTIL, "0")
+
+    async def thread_context(self, known: str, channel: str, thread: str, current_ts: str) -> str:
         """Thread messages the agent has not seen, as a text block to put before the question.
 
-        After a restart the sessions are empty and so is `known_until`, so the whole
-        thread is handed over once: the thread in Slack doubles as the lasting history.
+        `known` is the mark from `open_session`. With a new or forgotten session it is
+        "0" and the whole thread is handed over once: the thread in Slack doubles as
+        the lasting history.
         """
         try:
             messages = await self.slack.thread_messages(channel, thread)
         except Exception as exc:  # noqa: BLE001 - answer without context rather than not at all
             log.warning("could not read the thread: %s", exc)
             return ""
-        known = self.known_until.get(session_id, "0")
         lines = []
         for message in messages:
             ts = message.get("ts", "0")
@@ -194,7 +246,6 @@ class SlackBot:
                 continue  # our own answers since then are already in the session
             author = "you (the assistant)" if mine else f"user {message.get('user') or message.get('username') or 'unknown'}"
             lines.append(f"{author}: {(message.get('text') or '').strip()[:2000]}")
-        self.known_until[session_id] = current_ts
         log.info("thread context: %d unseen message(s) of %d", len(lines), len(messages))
         if not lines:
             return ""
@@ -213,15 +264,18 @@ class SlackBot:
             "The message addressed to you now:\n"
         )
 
-    async def ask(self, user: str, session_id: str, text: str) -> str:
+    async def ask(self, owner: str, session_id: str, text: str, known_until: str) -> str:
         """Runs the agent for one message and returns its final text."""
-        if not await self.sessions.get_session(app_name=self.app_name, user_id=user, session_id=session_id):
-            await self.sessions.create_session(app_name=self.app_name, user_id=user, session_id=session_id)
         message = types.Content(role="user", parts=[types.Part(text=text)])
         answer = ""
+        # state_delta is stored together with the message, in one event: the mark moves
+        # exactly when the message enters the history.
+        run = self.runner.run_async(
+            user_id=owner, session_id=session_id, new_message=message, state_delta={KNOWN_UNTIL: known_until}
+        )
         # The runner yields events as the agent works (tool calls, partial text); only
         # the final response is what the user should see.
-        async for event in self.runner.run_async(user_id=user, session_id=session_id, new_message=message):
+        async for event in run:
             if event.is_final_response() and event.content:
                 answer += "".join(part.text or "" for part in event.content.parts or [])
         return answer.strip() or "I have no answer to that."

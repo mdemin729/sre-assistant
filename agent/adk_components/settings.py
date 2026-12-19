@@ -47,10 +47,12 @@ closest Python counterpart of Spring's @ConfigurationProperties.
 """
 
 import os
+import re
 from pathlib import Path
-from typing import TypeVar
+from typing import Literal, TypeVar
 
-from pydantic import BaseModel, ConfigDict, model_validator
+from google.adk.sessions import BaseSessionService, InMemorySessionService
+from pydantic import BaseModel, ConfigDict, PrivateAttr, model_validator
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict, YamlConfigSettingsSource
 
 from .connections import AnyConnection, C, Connections, GitHostConnection
@@ -84,6 +86,44 @@ class BigQuerySettings(_Section):
     about: str = ""  # tells the model what the data is
 
 
+class SessionSettings(_Section):
+    """Where dialogues (ADK sessions) are kept. See `Settings.session_service`.
+
+    memory          in this process; a restart forgets them. For tests.
+    sqlite          a local file: survives restarts of a process on one machine. What
+                    `adk web` does too. Useless on Cloud Run, whose file system is memory.
+    agent_platform  the managed Sessions service of Agent Platform: survives redeploys.
+                    Needs an Agent Runtime instance to hold the sessions (an empty one
+                    will do, see scripts/session-store-id.sh).
+    """
+
+    store: Literal["memory", "sqlite", "agent_platform"] = "memory"
+    # sqlite: the file. A relative path is relative to the folder that holds config/.
+    path: Path = Path(".adk/sessions.db")
+    # agent_platform: the instance, as its numeric id or its full resource name
+    # (projects/<project>/locations/<region>/reasoningEngines/<id>). With the id alone
+    # the project and region come from GOOGLE_CLOUD_PROJECT and GOOGLE_CLOUD_LOCATION.
+    agent_engine: str | None = None
+    # agent_platform: a session is deleted this many days after it was created (the
+    # service's own default is 365). The other stores keep sessions until deleted.
+    ttl_days: int | None = 30
+
+    @model_validator(mode="after")
+    def _agent_engine_is_given(self):
+        if self.store == "agent_platform":
+            if not self.agent_engine:
+                raise ValueError("store 'agent_platform' needs agent_engine (FLOW_SESSIONS__AGENT_ENGINE)")
+            if not re.fullmatch(_ENGINE_NAME, self.agent_engine):
+                raise ValueError(
+                    f"agent_engine '{self.agent_engine}' is neither a numeric id nor "
+                    "projects/<project>/locations/<region>/reasoningEngines/<id>"
+                )
+        return self
+
+
+_ENGINE_NAME = r"(?:projects/(?P<project>[^/]+)/locations/(?P<location>[^/]+)/reasoningEngines/)?(?P<id>\d+)"
+
+
 class Settings(BaseSettings):
     """The settings the components of this library need. A flow with settings of its
     own subclasses this and adds fields; they are layered the same way."""
@@ -96,6 +136,10 @@ class Settings(BaseSettings):
     repositories: dict[str, RepositorySettings] = {}
     git: GitSettings = GitSettings()
     bigquery: BigQuerySettings | None = None
+    sessions: SessionSettings = SessionSettings()
+
+    # The folder that holds config/: relative paths in the settings start there.
+    _base_dir: Path = PrivateAttr(default_factory=Path.cwd)
 
     @model_validator(mode="after")
     def _repository_connections_exist(self):
@@ -139,6 +183,7 @@ class Settings(BaseSettings):
 
         layered = type(cls.__name__, (cls,), {"settings_customise_sources": classmethod(sources)})
         settings = layered(profile=profile, **overrides)
+        settings._base_dir = config_dir.resolve().parent
         settings.registry().use_as_default()
         return settings
 
@@ -166,3 +211,38 @@ class Settings(BaseSettings):
             "allow_http": self.git.allow_http,
         }
         return GitRepositoryToolset(**{**arguments, **overrides})
+
+    def session_service(self) -> BaseSessionService:
+        """The ADK session service the `sessions` section describes.
+
+        All three are implementations of one ADK interface (like a Spring Data
+        repository with several back ends), so a flow never knows which one it has.
+        """
+        sessions = self.sessions
+        if sessions.store == "memory":
+            return InMemorySessionService()
+        if sessions.store == "sqlite":
+            from google.adk.sessions.sqlite_session_service import SqliteSessionService
+
+            path = sessions.path if sessions.path.is_absolute() else self._base_dir / sessions.path
+            path.parent.mkdir(parents=True, exist_ok=True)
+            return SqliteSessionService(db_path=str(path))
+
+        # Imported here: it needs the google-cloud-agentplatform package, which the
+        # other two stores do not.
+        from google.adk.sessions import VertexAiSessionService
+
+        ttl = f"{sessions.ttl_days * 86400}s" if sessions.ttl_days else None
+
+        class ExpiringSessions(VertexAiSessionService):
+            # The service takes the lifetime per session, at creation. Set here, it
+            # also covers sessions that ADK's Runner creates by itself.
+            async def create_session(self, **kwargs):
+                if ttl and "ttl" not in kwargs and "expire_time" not in kwargs:
+                    kwargs["ttl"] = ttl
+                return await super().create_session(**kwargs)
+
+        engine = re.fullmatch(_ENGINE_NAME, sessions.agent_engine)
+        # With agent_engine_id given, the app name of a session can be anything;
+        # without it ADK would demand that the app name is the instance id.
+        return ExpiringSessions(project=engine["project"], location=engine["location"], agent_engine_id=engine["id"])

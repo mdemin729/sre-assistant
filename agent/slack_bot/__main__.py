@@ -15,8 +15,9 @@ from dotenv import load_dotenv
 load_dotenv(Path(__file__).parent.parent / "slack_assistant" / ".env")
 
 from adk_components import SlackBot  # noqa: E402 - must come after load_dotenv
-from slack_assistant.agent import root_agent  # noqa: E402
+from slack_assistant.agent import root_agent, settings  # noqa: E402
 
 if __name__ == "__main__":
     # Importing the agent loaded the settings, so the name is known to the registry.
-    SlackBot(agent=root_agent, connection="slack/main").run()
+    # Where the dialogues are kept is the `sessions` section of the settings.
+    SlackBot(agent=root_agent, connection="slack/main", session_service=settings.session_service()).run()

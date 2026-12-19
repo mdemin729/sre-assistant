@@ -7,7 +7,10 @@
 #
 # Needs the tokens in Secret Manager first: scripts/50-slack-bot-secrets.sh
 # The service has no public entry: no unauthenticated access and internal ingress only.
-# It only makes outbound calls (Slack, Gemini, BigQuery, git hosts).
+# It only makes outbound calls (Slack, Gemini, BigQuery, git hosts, Sessions).
+#
+# Dialogues are kept in the managed Sessions service, in an Agent Runtime instance that
+# holds nothing else (scripts/session-store-id.sh), so they survive this redeploy.
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 source "${SCRIPT_DIR}/env.sh"
@@ -53,7 +56,23 @@ for secret in slack-bot-app-token slack-bot-bot-token; do
   gcloud secrets add-iam-policy-binding "${secret}" --project="${PROJECT_ID}" --member="${MEMBER}" \
     --role="roles/secretmanager.secretAccessor" --quiet >/dev/null
 done
-echo ">> ${RUN_SA_EMAIL}: geminiCaller, bigquery.jobUser, secretAccessor on its two secrets"
+# Keep dialogues in the Sessions service. Session roles exist only at project level,
+# so a condition narrows this one to sessions whose owner starts with "slack-": that is
+# how the bot names the owner (adk_components/slack/bot.py, session_key), and it keeps
+# the bot away from the sessions of the other agents in the project.
+# From a file: the expression has commas, which --condition=... would split on.
+SESSION_STORE_ID="$(bash "${SCRIPT_DIR}/session-store-id.sh")"
+CONDITION_FILE="$(mktemp)"
+trap 'rm -f "${CONDITION_FILE}"' EXIT
+cat > "${CONDITION_FILE}" <<'CONDITION'
+title: slack-bot-sessions-only
+description: Only sessions owned by a Slack conversation
+expression: api.getAttribute('aiplatform.googleapis.com/sessionUserId', '').startsWith('slack-')
+CONDITION
+gcloud projects add-iam-policy-binding "${PROJECT_ID}" --member="${MEMBER}" \
+  --role="roles/aiplatform.sessionUser" --condition-from-file="${CONDITION_FILE}" --quiet >/dev/null
+echo ">> ${RUN_SA_EMAIL}: geminiCaller, bigquery.jobUser, secretAccessor on its two secrets,"
+echo "   aiplatform.sessionUser on sessions owned by 'slack-...' (store ${SESSION_STORE_ID})"
 
 gcloud run deploy "${SERVICE}" \
   --project="${PROJECT_ID}" --region="${REGION}" \
@@ -63,7 +82,7 @@ gcloud run deploy "${SERVICE}" \
   --no-allow-unauthenticated --ingress=internal \
   --cpu=1 --memory=1Gi \
   --min-instances=1 --max-instances=1 --no-cpu-throttling \
-  --set-env-vars="GOOGLE_GENAI_USE_ENTERPRISE=true,GOOGLE_CLOUD_PROJECT=${PROJECT_ID},GOOGLE_CLOUD_LOCATION=${REGION}" \
+  --set-env-vars="GOOGLE_GENAI_USE_ENTERPRISE=true,GOOGLE_CLOUD_PROJECT=${PROJECT_ID},GOOGLE_CLOUD_LOCATION=${REGION},FLOW_SESSIONS__STORE=agent_platform,FLOW_SESSIONS__AGENT_ENGINE=${SESSION_STORE_ID}" \
   --clear-secrets \
   --quiet
 

@@ -12,7 +12,7 @@ from .coordinator import CHAT_STYLE, coordinator
 from .git import GitRepositoryToolset, Repository, repository_expert
 from .models import gemini
 from .secrets import Secret, SecretError
-from .settings import BigQuerySettings, GitSettings, RepositorySettings, Settings
+from .settings import BigQuerySettings, GitSettings, RepositorySettings, SessionSettings, Settings
 from .slack import SlackBot
 
 __all__ = [
@@ -26,6 +26,7 @@ __all__ = [
     "GitSettings",
     "Repository",
     "RepositorySettings",
+    "SessionSettings",
     "Secret",
     "SecretError",
     "Settings",
