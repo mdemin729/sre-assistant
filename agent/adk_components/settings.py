@@ -50,6 +50,7 @@ import os
 import re
 from pathlib import Path
 from typing import Literal, TypeVar
+from urllib.parse import urlsplit
 
 from google.adk.sessions import BaseSessionService, InMemorySessionService
 from pydantic import BaseModel, ConfigDict, PrivateAttr, model_validator
@@ -73,7 +74,10 @@ class RepositorySettings(_Section):
     url: str
     ref: str | None = None  # branch or tag; None means the remote's default branch
     description: str = ""
-    connection: str | None = None  # name of a git_host connection; None clones anonymously
+    # Name of a git_host connection for the host in `url`. A token serves its whole
+    # host, so with None the repository is cloned anonymously only if no other
+    # repository names a connection for the same host.
+    connection: str | None = None
 
 
 class GitSettings(_Section):
@@ -147,9 +151,17 @@ class Settings(BaseSettings):
         for name, repository in self.repositories.items():
             if repository.connection:
                 try:
-                    self.connection(repository.connection, GitHostConnection)
+                    connection = self.connection(repository.connection, GitHostConnection)
                 except Exception as exc:
                     raise ValueError(f"Repository '{name}': {exc}") from exc
+                # A token is matched to a repository by host (port included), so a
+                # connection for another host would silently never be used.
+                host = urlsplit(repository.url).netloc
+                if connection.host != host:
+                    raise ValueError(
+                        f"Repository '{name}' is on the host '{host}', but its connection "
+                        f"'{repository.connection}' is for the host '{connection.host}'"
+                    )
         return self
 
     # --- loading -----------------------------------------------------------------------

@@ -20,14 +20,32 @@ PARENT="projects/${PROJECT_ID}/locations/${REGION}"
 AUTH="Authorization: Bearer $(gcloud auth print-access-token)"
 
 # Python is used as a JSON parser to avoid depending on jq.
+# Prints the id of the instance with that name, or nothing if there is none. A listing
+# that fails must stop the script: read as "no such instance" it would create a second,
+# empty store and the bot would lose its dialogues. All pages are read for the same reason.
 find_id() {
-  curl -sS -H "${AUTH}" "${API}/${PARENT}/reasoningEngines" | python -c '
+  local token="" page ids=""
+  while :; do
+    page="$(curl -sS --fail-with-body -G -H "${AUTH}" --data-urlencode "pageSize=100" \
+      ${token:+--data-urlencode "pageToken=${token}"} "${API}/${PARENT}/reasoningEngines")" || {
+      echo "Could not list the Agent Runtime instances: ${page}" >&2
+      return 1
+    }
+    ids+="$(python -c '
 import json, sys
-ids = [e["name"].split("/")[-1] for e in json.load(sys.stdin).get("reasoningEngines", []) if e.get("displayName") == sys.argv[1]]
-if len(ids) > 1:
-    sys.exit(f"More than one instance named {sys.argv[1]!r}: {ids}")
-print(ids[0] if ids else "")
-' "${DISPLAY_NAME}"
+for e in json.load(sys.stdin).get("reasoningEngines", []):
+    if e.get("displayName") == sys.argv[1]:
+        print(e["name"].split("/")[-1])
+' "${DISPLAY_NAME}" <<<"${page}" | tr -d '\r')"$'\n'
+    token="$(python -c 'import json, sys; print(json.load(sys.stdin).get("nextPageToken", ""))' <<<"${page}" | tr -d '\r')"
+    [[ -n "${token}" ]] || break
+  done
+  ids="$(grep -v '^$' <<<"${ids}" || true)"
+  if [[ "$(grep -c . <<<"${ids}" || true)" -gt 1 ]]; then
+    echo "More than one instance named '${DISPLAY_NAME}': $(tr '\n' ' ' <<<"${ids}")" >&2
+    return 1
+  fi
+  echo "${ids}"
 }
 
 ID="$(find_id)"

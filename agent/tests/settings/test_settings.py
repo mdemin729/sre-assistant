@@ -77,6 +77,11 @@ check("a misspelt key in a file is an error", fails(lambda: Settings.load(FIXTUR
 
 check("missing profile file is an error", fails(lambda: Settings.load(FIXTURE, "nope"), "nope.yaml"))
 check("connection of the wrong kind is an error at load", fails(lambda: Settings.load(FIXTURE, "broken"), "GitHostConnection is needed"))
+wrong_host = {"docs": {"url": "https://github.com/acme/docs.git", "connection": "gitlab/main"}}
+check(
+    "a connection for another host is an error at load",
+    fails(lambda: Settings.load(FIXTURE, repositories=wrong_host), "is for the host 'gitlab.com'"),
+)
 
 
 class OwnSettings(Settings):
