@@ -377,7 +377,7 @@ a developer does and cites `repository/path:line`.
 
 ```python
 toolset = Settings.load("config").git_toolset()          # from the layered settings
-toolset = GitRepositoryToolset.from_file("repos.json")   # or the constructor's settings from one JSON file
+toolset = GitRepositoryToolset.from_file("my-repos.json")  # or a JSON file of your own with the constructor's keys
 toolset.prefetch()                                       # clone now, not on the first question
 ```
 
@@ -601,8 +601,9 @@ repositories = GitRepositoryToolset(
 The same from the settings, where a profile can change a branch or a token without a
 code change: `repositories = Settings.load("config").git_toolset()` (see
 [settings and profiles](#settings-and-profiles--one-flow-several-environments)).
-`GitRepositoryToolset.from_file("repos.json")` still reads the constructor's settings
-from one JSON file.
+`GitRepositoryToolset.from_file(...)` still reads the constructor's settings from one
+JSON file of your own (`{"repositories": [...], "connections": [...]}`); the agents in
+this folder no longer ship such a file.
 
 ### 8. A different model or session store
 

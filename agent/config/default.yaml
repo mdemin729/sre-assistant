@@ -6,7 +6,9 @@
 connections:
   slack/main:
     type: slack
-    app_token: slack-bot-app-token      # created by scripts/50-slack-bot-secrets.sh
+    # Created by scripts/50-slack-bot-secrets.sh; scripts/51-deploy-slack-bot.sh lets the
+    # bot read exactly these two, so a rename here must be repeated there.
+    app_token: slack-bot-app-token
     bot_token: slack-bot-bot-token
   # A private git host would look like this; a repository then names it in `connection`.
   # gitlab/main:

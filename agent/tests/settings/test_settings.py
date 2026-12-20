@@ -12,7 +12,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from adk_components import ConnectionSettingsError, GitHostConnection, Secret, Settings, SlackBot, SlackConnection, gemini
+from adk_components import Connections, ConnectionSettingsError, GitHostConnection, Secret, Settings, SlackBot, SlackConnection, gemini
 from google.adk.agents import Agent
 
 FIXTURE = Path(__file__).parent / "config"
@@ -82,6 +82,17 @@ check(
     "a connection for another host is an error at load",
     fails(lambda: Settings.load(FIXTURE, repositories=wrong_host), "is for the host 'gitlab.com'"),
 )
+check("a session lifetime of 0 days is an error", fails(lambda: Settings.load(FIXTURE, sessions={"ttl_days": 0}), "greater than 0"))
+
+with tempfile.TemporaryDirectory() as folder:
+    for label, content in (("a list at the top", "- slack/main: {}\n"), ("broken YAML", "connections: [\n")):
+        bad = Path(folder) / "connections.yaml"
+        bad.write_text(content, encoding="utf-8")
+        try:
+            Connections.from_file(bad)
+            check(f"connections file with {label} is a ConnectionSettingsError", False)
+        except ConnectionSettingsError as exc:
+            check(f"connections file with {label} is a ConnectionSettingsError", "connections.yaml" in str(exc), exc)
 
 
 class OwnSettings(Settings):
@@ -112,5 +123,10 @@ for profile in profiles:
     bot = SlackBot(agent, connection="slack/main")
     check(f"agent/config [{label}]: slack/main is a Slack connection", isinstance(bot.connection, SlackConnection))
     check(f"agent/config [{label}]: BigQuery dataset is set", bool(settings.bigquery and settings.bigquery.dataset))
+    if profile is None:
+        # The deploy script grants the bot access to its secrets by name.
+        deploy = (REAL.parents[1] / "scripts" / "51-deploy-slack-bot.sh").read_text(encoding="utf-8")
+        names = [bot.connection.app_token.name, bot.connection.bot_token.name]
+        check("agent/config [default]: the deploy script grants access to both Slack secrets", all(n in deploy for n in names), names)
 
 print("\nALL CHECKS PASSED")

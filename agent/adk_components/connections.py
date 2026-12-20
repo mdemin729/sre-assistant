@@ -42,6 +42,7 @@ the job of Google's own mechanisms (ADK's auth classes, Agent Identity auth prov
 see docs/FINDINGS.md.
 """
 
+import logging
 from pathlib import Path
 from typing import Annotated, Literal, TypeVar
 
@@ -49,6 +50,9 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
 from .secrets import Secret
+
+log = logging.getLogger("adk_components.connections")
+
 
 class ConnectionSettingsError(Exception):
     """A connection is missing, of the wrong kind, or its settings are invalid."""
@@ -131,9 +135,9 @@ class Connections:
         path = Path(path)
         try:
             data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-        except OSError as exc:
+        except (OSError, yaml.YAMLError) as exc:
             raise ConnectionSettingsError(f"Cannot read the connections file {path}: {exc}") from exc
-        if not isinstance(data.get("connections"), dict):
+        if not isinstance(data, dict) or not isinstance(data.get("connections"), dict):
             raise ConnectionSettingsError(f"{path} must have a top-level 'connections' mapping of name to settings")
         return cls(data["connections"], source=str(path))
 
@@ -150,6 +154,16 @@ class Connections:
     def use_as_default(self) -> "Connections":
         """Makes this the registry of the process. `Settings.load` calls it."""
         global _default  # noqa: PLW0603
+        if _default is not None and _default._items != self._items:
+            # Not an error (tests load one configuration after another), but a name
+            # now means something else than a moment ago, which is worth a line.
+            log.warning(
+                "The default connections registry changes from %s (%s) to %s (%s)",
+                _default.source,
+                ", ".join(_default.names()) or "none",
+                self.source,
+                ", ".join(self.names()) or "none",
+            )
         _default = self
         return self
 

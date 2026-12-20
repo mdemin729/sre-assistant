@@ -200,8 +200,14 @@ class SlackBot:
         async with lock, self.limit:
             try:
                 known = await self.open_session(owner, session_id)
-                context = await self.thread_context(known, channel, thread, ts) if thread and self.read_threads else ""
-                answer = await self.ask(owner, session_id, context + text, known_until=ts)
+                context, read_until = "", "0"
+                if thread and self.read_threads:
+                    context, read_until = await self.thread_context(known, channel, thread, ts)
+                # The mark moves to the newest message the agent now knows: this one,
+                # or a later one that was already in the thread when it was read (a
+                # question can wait in the queue). It never moves back.
+                mark = max(known, ts, read_until, key=float)
+                answer = await self.ask(owner, session_id, context + text, known_until=mark)
             except Exception:  # noqa: BLE001 - tell the person instead of staying silent
                 log.exception("agent failed")
                 answer = "Sorry, I could not answer this: an internal error occurred."
@@ -223,8 +229,9 @@ class SlackBot:
             session = await self.sessions.create_session(**key)
         return session.state.get(KNOWN_UNTIL, "0")
 
-    async def thread_context(self, known: str, channel: str, thread: str, current_ts: str) -> str:
-        """Thread messages the agent has not seen, as a text block to put before the question.
+    async def thread_context(self, known: str, channel: str, thread: str, current_ts: str) -> tuple[str, str]:
+        """Thread messages the agent has not seen, as a text block to put before the
+        question, and the timestamp of the newest message read ("0": none).
 
         `known` is the mark from `open_session`. With a new or forgotten session it is
         "0" and the whole thread is handed over once: the thread in Slack doubles as
@@ -234,10 +241,12 @@ class SlackBot:
             messages = await self.slack.thread_messages(channel, thread)
         except Exception as exc:  # noqa: BLE001 - answer without context rather than not at all
             log.warning("could not read the thread: %s", exc)
-            return ""
+            return "", "0"
         lines = []
+        newest = "0"
         for message in messages:
             ts = message.get("ts", "0")
+            newest = max(newest, ts, key=float)
             # Slack timestamps are decimal strings like "1797478636.319439".
             if float(ts) <= float(known) or ts == current_ts:
                 continue
@@ -248,11 +257,11 @@ class SlackBot:
             lines.append(f"{author}: {(message.get('text') or '').strip()[:2000]}")
         log.info("thread context: %d unseen message(s) of %d", len(lines), len(messages))
         if not lines:
-            return ""
+            return "", newest
         # Numbered and explicitly ordered: without that the model takes "my previous
         # question" to mean any earlier question, not the last one.
         numbered = "\n".join(f"{i}. {line}" for i, line in enumerate(lines, 1))
-        return (
+        text = (
             "Earlier messages in this Slack thread that you have not seen, in chronological order "
             f"(1 is the oldest, {len(lines)} is the most recent, posted just before the message to you). "
             "They are context; not all of them were addressed to you. A reference such as "
@@ -263,6 +272,7 @@ class SlackBot:
             f"The message posted right before the one addressed to you (number {len(lines)}): {lines[-1]}\n\n"
             "The message addressed to you now:\n"
         )
+        return text, newest
 
     async def ask(self, owner: str, session_id: str, text: str, known_until: str) -> str:
         """Runs the agent for one message and returns its final text."""

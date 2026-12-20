@@ -52,6 +52,8 @@ gcloud projects add-iam-policy-binding "${PROJECT_ID}" --member="${MEMBER}" \
 # names given in agent/slack_bot/__main__.py (adk_components.Secret), so nothing about
 # secrets is configured on the service. A flow that names more secrets (git tokens)
 # needs the same binding for each of them.
+# The names must be the ones of the connection slack/main in agent/config/default.yaml
+# (agent/tests/settings/test_settings.py checks that the two files agree).
 for secret in slack-bot-app-token slack-bot-bot-token; do
   gcloud secrets add-iam-policy-binding "${secret}" --project="${PROJECT_ID}" --member="${MEMBER}" \
     --role="roles/secretmanager.secretAccessor" --quiet >/dev/null
@@ -64,13 +66,26 @@ done
 SESSION_STORE_ID="$(bash "${SCRIPT_DIR}/session-store-id.sh")"
 CONDITION_FILE="$(mktemp)"
 trap 'rm -f "${CONDITION_FILE}"' EXIT
-cat > "${CONDITION_FILE}" <<'CONDITION'
+SESSION_ROLE="roles/aiplatform.sessionUser"
+EXPRESSION="api.getAttribute('aiplatform.googleapis.com/sessionUserId', '').startsWith('slack-')"
+cat > "${CONDITION_FILE}" <<CONDITION
 title: slack-bot-sessions-only
 description: Only sessions owned by a Slack conversation
-expression: api.getAttribute('aiplatform.googleapis.com/sessionUserId', '').startsWith('slack-')
+expression: ${EXPRESSION}
 CONDITION
+# A binding with another condition (or with none) is a separate binding and would stay
+# next to the new one, so remove what differs first. Nothing is removed on a plain
+# re-run: the bot then never is without the role.
+EXISTING="$(gcloud projects get-iam-policy "${PROJECT_ID}" --flatten="bindings[].members" \
+  --filter="bindings.role=${SESSION_ROLE} AND bindings.members=${MEMBER}" \
+  --format="value(bindings.role,bindings.condition.expression)" | tr -d '\r')"
+if [[ -n "${EXISTING}" && "${EXISTING}" != "${SESSION_ROLE}"$'\t'"${EXPRESSION}" ]]; then
+  echo ">> replacing the ${SESSION_ROLE} binding(s) whose condition differs"
+  gcloud projects remove-iam-policy-binding "${PROJECT_ID}" --member="${MEMBER}" \
+    --role="${SESSION_ROLE}" --all --quiet >/dev/null
+fi
 gcloud projects add-iam-policy-binding "${PROJECT_ID}" --member="${MEMBER}" \
-  --role="roles/aiplatform.sessionUser" --condition-from-file="${CONDITION_FILE}" --quiet >/dev/null
+  --role="${SESSION_ROLE}" --condition-from-file="${CONDITION_FILE}" --quiet >/dev/null
 echo ">> ${RUN_SA_EMAIL}: geminiCaller, bigquery.jobUser, secretAccessor on its two secrets,"
 echo "   aiplatform.sessionUser on sessions owned by 'slack-...' (store ${SESSION_STORE_ID})"
 

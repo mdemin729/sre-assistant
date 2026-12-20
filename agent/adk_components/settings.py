@@ -53,7 +53,7 @@ from typing import Literal, TypeVar
 from urllib.parse import urlsplit
 
 from google.adk.sessions import BaseSessionService, InMemorySessionService
-from pydantic import BaseModel, ConfigDict, PrivateAttr, model_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, model_validator
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict, YamlConfigSettingsSource
 
 from .connections import AnyConnection, C, Connections, GitHostConnection
@@ -110,7 +110,8 @@ class SessionSettings(_Section):
     agent_engine: str | None = None
     # agent_platform: a session is deleted this many days after it was created (the
     # service's own default is 365). The other stores keep sessions until deleted.
-    ttl_days: int | None = 30
+    # None leaves the lifetime to the service.
+    ttl_days: int | None = Field(default=30, gt=0)
 
     @model_validator(mode="after")
     def _agent_engine_is_given(self):
@@ -173,6 +174,12 @@ class Settings(BaseSettings):
         The profile is the argument, else the environment variable ADK_PROFILE, else
         none. The connections of the result become the default registry: components
         given a connection by name ("slack/main") find it there.
+
+        A process has one default registry, so the settings loaded LAST decide what a
+        name means for components created after that; replacing a registry that had
+        other connections is logged as a warning. A process that loads several
+        configurations should pass connection objects (`settings.connection(...)`)
+        instead of names.
         """
         config_dir = Path(config_dir)
         profile = profile or os.environ.get(PROFILE_VARIABLE) or None

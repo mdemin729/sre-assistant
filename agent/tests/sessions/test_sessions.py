@@ -115,6 +115,16 @@ async def step(name: str, root: str) -> dict:
         await asyncio.gather(*(bot.on_event(mention(f"U{i}", at(10 + i), root)) for i in range(5)))
         session = await bot.sessions.get_session(app_name=bot.app_name, user_id=owner, session_id=session_id)
         return {"answers": sorted(bot.slack.posted), "state": session.state.get(KNOWN_UNTIL)}
+    if name == "late":
+        # A question that is answered late: by then somebody has written after it. That
+        # message is handed over once, with this question, and not again with the next.
+        bot = new_bot([said("U3", 30), said("U3", 31)])
+        await bot.on_event(mention("U3", at(30), root))
+        session = await bot.sessions.get_session(app_name=bot.app_name, user_id=owner, session_id=session_id)
+        mark, first_text = session.state.get(KNOWN_UNTIL), await last_user_text(bot, root)
+        bot.slack.thread = [said("U3", 30), said("U3", 31), said("U3", 32)]
+        await bot.on_event(mention("U3", at(32), root))
+        return {"mark": mark, "expected": at(31), "first": first_text, "next": await last_user_text(bot, root)}
     if name == "cleanup":
         bot = new_bot([])
         await bot.sessions.delete_session(app_name=bot.app_name, user_id=owner, session_id=session_id)
@@ -163,6 +173,13 @@ def scenario(store: str, env: dict, lasting: bool) -> None:
             parallel,
         )
         check(f"{store}: the mark of what is known is in the session state", bool(parallel["state"]), parallel)
+        late = run_step("late", root, env)
+        check(f"{store}: the mark is the newest message read, not the question", late["mark"] == late["expected"], late)
+        check(
+            f"{store}: a message written after the question is handed over once",
+            "U3 at 31" in late["first"] and "U3 at 31" not in late["next"],
+            late,
+        )
     finally:
         if lasting:
             check(f"{store}: the test session is deleted", run_step("cleanup", root, env)["gone"])
