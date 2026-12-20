@@ -863,6 +863,7 @@ Checked on 2026-12-17 and 2026-12-18 with google-adk 2.16.1.
 | `chart_maker` alone, and `slack_assistant` asked for "a chart of orders per month in 2024" (2026-12-20, `gemini-3.5-flash-lite`) | pass: one PNG artifact reached the outermost runner through two levels of agents-as-tools; the chart matched the figures in the text, Cyrillic labels included |
 | Slack bot with a picture: upload, image inside the message, both fallbacks | pass against a fake Slack (`tests/sessions/test_sessions.py`). In Slack on 2026-12-20: five answers with one or three charts each were posted with image blocks and no fallback was logged (read from the bot's log; the owner asked the questions) |
 | Trace export from a process of our own (`export_traces_to_cloud`, run on a laptop, 2026-12-20) | pass: one trace of 14 spans in Cloud Trace for one question, coordinator -> analyst -> BigQuery tools, session id on the outer spans |
+| Trace export from the deployed Slack bot (revision `slack-bot-00014-knm`, a chart question in Slack, 2026-12-20) | pass: one trace of 19 spans as service `slack-bot`: coordinator -> `data_analyst` -> BigQuery tools -> `chart_maker`; the Slack thread's session id is on the outer spans. At start ADK logs a traceback about `resourcemanager_v3` (project number lookup); the export works without it |
 | `tests/gitlab/test.sh` configured from `tests/gitlab/config`; `--secret-manager` as a profile that repoints the connection | pass, both |
 
 Not verified: a real second profile for `agent/config` (there is one environment);
