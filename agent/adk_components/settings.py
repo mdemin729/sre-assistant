@@ -88,6 +88,7 @@ class GitSettings(_Section):
 class BigQuerySettings(_Section):
     dataset: str  # "project.dataset"
     about: str = ""  # tells the model what the data is
+    charts: bool = False  # the analyst may also draw charts of its results
 
 
 class SessionSettings(_Section):

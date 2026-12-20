@@ -7,6 +7,7 @@ Everything a flow needs is importable from this package:
 """
 
 from .bigquery import bigquery_analyst, bigquery_readonly_toolset
+from .charts import chart_maker
 from .connections import Connection, Connections, ConnectionSettingsError, GitHostConnection, SlackConnection
 from .coordinator import CHAT_STYLE, coordinator
 from .git import GitRepositoryToolset, Repository, repository_expert
@@ -34,6 +35,7 @@ __all__ = [
     "SlackConnection",
     "bigquery_analyst",
     "bigquery_readonly_toolset",
+    "chart_maker",
     "coordinator",
     "gemini",
     "repository_expert",

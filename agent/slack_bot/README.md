@@ -57,10 +57,24 @@ reads the thread from Slack again.
 
 What the bot needs from a Slack app: Socket Mode on, an app-level token with
 `connections:write`, bot scopes `app_mentions:read`, `chat:write`, `reactions:write`,
-`im:history` and, to read threads, `channels:history`, `groups:history`,
-`mpim:history`; event subscriptions `app_mention` and `message.im`; the Messages tab
+`im:history`, to read threads `channels:history`, `groups:history`, `mpim:history`,
+and to post charts `files:write`; event subscriptions `app_mention` and `message.im`; the Messages tab
 enabled in App Home. The deployed bot uses the app that was first made for the Langflow
-bot (`lowcode/docs/SLACK-BOT.md`), which has all of that.
+bot (`lowcode/docs/SLACK-BOT.md`), which has all of that except `files:write`.
+
+Adding a scope to an existing app: *OAuth & Permissions* -> *Scopes* -> *Bot Token
+Scopes* -> *Add an OAuth Scope* -> `files:write`, then the yellow banner *reinstall
+your app* -> *Allow*. The bot token normally stays the same (not checked here); if
+*OAuth & Permissions* shows a different one, store it again with
+`scripts/50-slack-bot-secrets.sh` and restart the bot.
+
+## Charts
+
+Ask for one in words: "a chart of orders per month in 2024". The BigQuery analyst gets
+the numbers with SQL and has `chart_maker` draw them (`bigquery.charts: true` in
+`agent/config/default.yaml`; see `agent/README.md`). The bot posts the picture inside
+its answer. Without `files:write` the answer comes as text, with a line saying that the
+picture could not be attached.
 
 ### A new app (for a test, or a second workspace)
 

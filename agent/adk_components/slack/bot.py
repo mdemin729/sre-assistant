@@ -31,6 +31,11 @@ Why not ADK's own `google.adk.integrations.slack.SlackRunner`: it covers the tra
 (Socket Mode through the slack-bolt package) but answers every reply in every thread
 it can see, mention or not, posts the model's Markdown unconverted, and does not read
 thread history. See docs/FINDINGS.md.
+
+Pictures: an agent can produce files, which ADK calls artifacts (a chart drawn by
+`chart_maker`, for one). The bot posts the pictures made while answering inside its
+reply, under the text. That needs the bot token scope files:write; without it the
+answer still arrives, with a line saying that the picture could not be attached.
 """
 
 import asyncio
@@ -41,6 +46,7 @@ import weakref
 from datetime import date
 
 from google.adk.agents.base_agent import BaseAgent
+from google.adk.artifacts import BaseArtifactService, InMemoryArtifactService
 from google.adk.runners import Runner
 from google.adk.sessions import BaseSessionService, InMemorySessionService
 from google.adk.sessions.base_session_service import GetSessionConfig
@@ -53,6 +59,9 @@ from .client import SlackClient, to_mrkdwn
 log = logging.getLogger("adk_components.slack")
 
 MAX_ANSWER_CHARS = 12000
+MAX_PICTURES = 5  # per answer
+# What Slack shows as a picture inside a message.
+PICTURE_TYPES = {"image/png": "png", "image/jpeg": "jpg", "image/gif": "gif"}
 # Session state key: timestamp of the newest thread message the agent already knows.
 KNOWN_UNTIL = "slack_known_until"
 
@@ -86,6 +95,7 @@ class SlackBot:
         bot_token: Secret | None = None,
         app_name: str | None = None,
         session_service: BaseSessionService | None = None,
+        artifact_service: BaseArtifactService | None = None,
         read_threads: bool = True,
         max_parallel: int = 4,
         working_reaction: str | None = "eyes",
@@ -105,6 +115,9 @@ class SlackBot:
                 builds one from the settings. By default the memory of this process:
                 a restart forgets them (the thread in Slack then serves as the
                 history, see `thread_context`).
+            artifact_service: where files made by the agent are kept until they are
+                posted. By default the memory of this process, which is enough: a
+                picture is posted right after it is made and then dropped.
             read_threads: read unseen thread messages from Slack before answering.
             max_parallel: answers being prepared at once; further questions wait.
             working_reaction: emoji put on a message while it is being answered; None for none.
@@ -121,7 +134,10 @@ class SlackBot:
             self.connection = SlackConnection(app_token=app_token, bot_token=bot_token)
         self.app_name = app_name or agent.name
         self.sessions = session_service or InMemorySessionService()
-        self.runner = Runner(agent=agent, app_name=self.app_name, session_service=self.sessions)
+        self.artifacts = artifact_service or InMemoryArtifactService()
+        self.runner = Runner(
+            agent=agent, app_name=self.app_name, session_service=self.sessions, artifact_service=self.artifacts
+        )
         self.read_threads = read_threads
         self.working_reaction = working_reaction
         self.limit = asyncio.Semaphore(max_parallel)
@@ -197,6 +213,7 @@ class SlackBot:
         lock = self.locks.get(session_id)
         if lock is None:
             self.locks[session_id] = lock = asyncio.Lock()
+        pictures: list[tuple[str, bytes]] = []
         async with lock, self.limit:
             try:
                 known = await self.open_session(owner, session_id)
@@ -207,12 +224,36 @@ class SlackBot:
                 # or a later one that was already in the thread when it was read (a
                 # question can wait in the queue). It never moves back.
                 mark = max(known, ts, read_until, key=float)
-                answer = await self.ask(owner, session_id, context + text, known_until=mark)
+                answer, pictures = await self.ask(owner, session_id, context + text, known_until=mark)
             except Exception:  # noqa: BLE001 - tell the person instead of staying silent
                 log.exception("agent failed")
                 answer = "Sorry, I could not answer this: an internal error occurred."
-        await self.slack.post_message(channel, to_mrkdwn(answer)[:MAX_ANSWER_CHARS], reply_in)
-        log.info("answered in %s (%d characters)", channel, len(answer))
+        await self.reply(channel, to_mrkdwn(answer)[:MAX_ANSWER_CHARS], reply_in, pictures)
+        log.info("answered in %s (%d characters, %d picture(s))", channel, len(answer), len(pictures))
+
+    async def reply(self, channel: str, text: str, thread: str | None, pictures: list[tuple[str, bytes]]) -> None:
+        """Posts the answer; pictures go inside the message, under the text.
+
+        If Slack does not take them that way, the text is posted alone and the
+        pictures follow as ordinary attachments; if that fails too, a line says so.
+        The answer itself is never lost to a problem with a picture.
+        """
+        if not pictures:
+            await self.slack.post_message(channel, text, thread)
+            return
+        try:
+            images = [(await self.slack.upload_file(name, data), "Chart attached to the answer") for name, data in pictures]
+            await self.slack.post_message(channel, text, thread, images=images)
+            return
+        except Exception as exc:  # noqa: BLE001 - fall back to attachments
+            log.warning("could not post the picture(s) inside the message: %s", exc)
+        await self.slack.post_message(channel, text, thread)
+        try:
+            for name, data in pictures:
+                await self.slack.upload_file(name, data, channel=channel, thread_ts=thread)
+        except Exception as exc:  # noqa: BLE001 - tell the person why there is no picture
+            log.warning("could not attach the picture(s): %s", exc)
+            await self.slack.post_message(channel, f"_(The picture could not be attached: {exc})_", thread)
 
     async def open_session(self, owner: str, session_id: str) -> str:
         """Makes sure the session exists; returns the timestamp of the newest thread
@@ -274,10 +315,12 @@ class SlackBot:
         )
         return text, newest
 
-    async def ask(self, owner: str, session_id: str, text: str, known_until: str) -> str:
-        """Runs the agent for one message and returns its final text."""
+    async def ask(self, owner: str, session_id: str, text: str, known_until: str) -> tuple[str, list[tuple[str, bytes]]]:
+        """Runs the agent for one message; returns its final text and the pictures it
+        made on the way, as (file name, bytes)."""
         message = types.Content(role="user", parts=[types.Part(text=text)])
         answer = ""
+        made: list[str] = []  # names of the artifacts saved during this run
         # state_delta is stored together with the message, in one event: the mark moves
         # exactly when the message enters the history.
         run = self.runner.run_async(
@@ -286,9 +329,31 @@ class SlackBot:
         # The runner yields events as the agent works (tool calls, partial text); only
         # the final response is what the user should see.
         async for event in run:
+            # An event lists the artifacts saved with it, also those saved by an agent
+            # that was called as a tool several levels down.
+            if event.actions and event.actions.artifact_delta:
+                made += [name for name in event.actions.artifact_delta if name not in made]
             if event.is_final_response() and event.content:
                 answer += "".join(part.text or "" for part in event.content.parts or [])
-        return answer.strip() or "I have no answer to that."
+        return answer.strip() or "I have no answer to that.", await self.take_pictures(owner, session_id, made)
+
+    async def take_pictures(self, owner: str, session_id: str, names: list[str]) -> list[tuple[str, bytes]]:
+        """Reads the pictures among these artifacts and removes them from the store:
+        once posted, Slack keeps them."""
+        key = {"app_name": self.app_name, "user_id": owner, "session_id": session_id}
+        pictures = []
+        for name in names:
+            try:
+                part = await self.artifacts.load_artifact(**key, filename=name)
+                blob = part.inline_data if part else None
+                # The same picture can be saved twice (shown and written to a file).
+                new = blob and blob.data and all(blob.data != data for _, data in pictures)
+                if new and blob.mime_type in PICTURE_TYPES and len(pictures) < MAX_PICTURES:
+                    pictures.append((f"chart-{len(pictures) + 1}.{PICTURE_TYPES[blob.mime_type]}", blob.data))
+                await self.artifacts.delete_artifact(**key, filename=name)
+            except Exception as exc:  # noqa: BLE001 - an answer without its picture beats no answer
+                log.warning("could not read the artifact %s: %s", name, exc)
+        return pictures
 
 
 async def serve_health(port: int) -> None:

@@ -31,7 +31,7 @@ from pathlib import Path
 from adk_components import Settings, SlackBot, SlackConnection
 from adk_components.slack.bot import KNOWN_UNTIL, session_key
 from google.adk.agents import BaseAgent
-from google.adk.events import Event
+from google.adk.events import Event, EventActions
 from google.genai import types
 
 CONFIG = Path(__file__).parent / "config"
@@ -54,9 +54,45 @@ class Counter(BaseAgent):
         yield Event(author=self.name, invocation_id=ctx.invocation_id, content=answer)
 
 
+class Painter(BaseAgent):
+    """Saves a picture as an artifact, the way ADK does for a chart, and says "done"."""
+
+    async def _run_async_impl(self, ctx):
+        picture = types.Part.from_bytes(data=b"\x89PNG fake", mime_type="image/png")
+        version = await ctx.artifact_service.save_artifact(
+            app_name=ctx.app_name, user_id=ctx.user_id, session_id=ctx.session.id, filename="made.png", artifact=picture
+        )
+        yield Event(author=self.name, invocation_id=ctx.invocation_id, actions=EventActions(artifact_delta={"made.png": version}))
+        yield Event(author=self.name, invocation_id=ctx.invocation_id, content=types.Content(role="model", parts=[types.Part(text="done")]))
+
+
+async def pictures() -> None:
+    """A picture made by the agent is posted inside the answer; the fallbacks."""
+    connection = SlackConnection(app_token={"env": "UNUSED"}, bot_token={"env": "UNUSED"})
+
+    async def run(**fake) -> FakeSlack:
+        bot = SlackBot(Painter(name="painter"), connection=connection)
+        bot.slack, bot.bot_user_id = FakeSlack([]), BOT
+        for name, value in fake.items():
+            setattr(bot.slack, name, value)
+        await bot.on_event(mention("U1", f"{int(time.time())}.000001", None))
+        left = await bot.artifacts.list_artifact_keys(app_name=bot.app_name, user_id=f"slack-{CHANNEL}", session_id=None)
+        check("pictures: nothing is left in the artifact store", not left, left)
+        return bot.slack
+
+    slack = await run()
+    check("pictures: uploaded privately and shown inside the answer", slack.images == [("F1", "Chart attached to the answer")] and slack.uploads[0][2] is None, (slack.images, slack.uploads))
+    check("pictures: the answer text is posted once", slack.posted == ["done"], slack.posted)
+    slack = await run(refuse_blocks=True)
+    check("pictures: if Slack refuses the blocks, text first and the file as an attachment", slack.posted == ["done"] and slack.uploads[-1][2] == CHANNEL, (slack.posted, slack.uploads))
+    slack = await run(refuse_uploads=True)
+    check("pictures: without the upload permission the answer still arrives, with a note", slack.posted[0] == "done" and "missing_scope" in slack.posted[1], slack.posted)
+
+
 class FakeSlack:
     def __init__(self, thread: list[dict]) -> None:
         self.thread, self.posted = thread, []
+        self.images, self.uploads, self.refuse_blocks, self.refuse_uploads = [], [], False, False
 
     async def add_reaction(self, channel, ts, name) -> None:
         pass
@@ -64,8 +100,17 @@ class FakeSlack:
     async def thread_messages(self, channel, thread) -> list[dict]:
         return self.thread
 
-    async def post_message(self, channel, text, thread_ts) -> None:
+    async def post_message(self, channel, text, thread_ts, images=None) -> None:
+        if images and self.refuse_blocks:
+            raise RuntimeError("invalid_blocks")
         self.posted.append(text)
+        self.images += images or []
+
+    async def upload_file(self, filename, data, title="", channel=None, thread_ts=None) -> str:
+        if self.refuse_uploads:
+            raise RuntimeError("missing_scope")
+        self.uploads.append((filename, len(data), channel))
+        return f"F{len(self.uploads)}"
 
 
 def new_bot(thread: list[dict]) -> SlackBot:
@@ -216,6 +261,8 @@ if __name__ == "__main__":
         # --- the scenario, per store ------------------------------------------------------------
         scenario("memory", {"FLOW_SESSIONS__STORE": "memory"}, lasting=False)
         scenario("sqlite", {"FLOW_SESSIONS__STORE": "sqlite", "FLOW_SESSIONS__PATH": database}, lasting=True)
+
+    asyncio.run(pictures())
 
     if sys.argv[1:2] == ["--cloud"]:
         cloud = {"FLOW_SESSIONS__STORE": "agent_platform", "FLOW_SESSIONS__AGENT_ENGINE": sys.argv[2], "FLOW_SESSIONS__TTL_DAYS": "1"}

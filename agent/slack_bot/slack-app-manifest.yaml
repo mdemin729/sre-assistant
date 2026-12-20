@@ -20,7 +20,7 @@
 #        mpim:history       group direct messages
 #        im:history + the event message.im     direct messages to the app
 #      The narrowest app that still answers mentions keeps only app_mentions:read,
-#      chat:write and reactions:write, and the event app_mention.
+#      chat:write and reactions:write (plus files:write for charts), and the event app_mention.
 # Source: Slack's pages for conversations.history, channels:history and app_mention,
 # read on 2026-12-20.
 display_information:
@@ -42,6 +42,7 @@ oauth_config:
       - app_mentions:read   # the event app_mention
       - chat:write          # post answers
       - reactions:write     # the "working on it" reaction
+      - files:write         # post charts as pictures (without it answers stay text only)
       - im:history          # direct messages, and their threads
       - channels:history    # read a thread in a public channel (SlackBot read_threads)
       - groups:history      # the same in a private channel

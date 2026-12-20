@@ -36,3 +36,4 @@ repositories:
 bigquery:
   dataset: bigquery-public-data.thelook_ecommerce
   about: "an online shop: orders, order items, products, users, events, inventory"
+  charts: true   # the analyst may draw charts; the Slack bot posts them as pictures

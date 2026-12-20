@@ -506,3 +506,32 @@ package and not run.
    owner's credentials: custom ids, state deltas, a new process continuing the
    dialogue, deletion. `user:`/`app:` state is not shared across sessions by this
    service (read in source), unlike the local stores.
+
+## Charts (docs, package and probes on 2026-12-20, google-adk 2.16.1)
+
+1. **Chosen: Gemini's built-in code execution** (`BuiltInCodeExecutor`). The model
+   writes matplotlib code and runs it in Google's sandbox; nothing is installed and no
+   resource is created. Alternatives not taken: the Agent Platform Code Execution
+   sandbox (`AgentEngineSandboxCodeExecutor`: a sandbox resource per session, for
+   state between runs that a chart does not need) and matplotlib in our own process
+   (not a Google library, and generated code would run next to the tokens).
+2. **The default model can do it.** `gemini-3.5-flash-lite` on the `global` endpoint
+   drew a chart and returned it as an inline PNG (probe, not read in the docs).
+3. **ADK turns the picture into an artifact** and replaces it in the text with "Saved
+   as artifact: <name>". A runner without an artifact service raises "Artifact service
+   is not initialized" at that moment, so charts are opt-in (`charts=True`).
+4. **Artifacts travel up through agents-as-tools.** `AgentTool` gives the called agent
+   an artifact service that forwards to the caller; after two levels the file is in
+   the outermost runner and its name is in `actions.artifact_delta` of an event there.
+5. **Plan disagreed with the probe.** The plan assumed Gemini refuses code execution
+   next to ordinary tools in one agent. A probe with one function tool and the default
+   model worked. `chart_maker` stays a separate agent anyway (one job per instruction,
+   reusable), and that probe saved the same chart twice (shown and written to a file),
+   which the instruction now forbids and the bot de-duplicates.
+6. **Slack.** `files.upload` is deprecated (sunset was scheduled for 2025-11-12); the
+   replacement is `files.getUploadURLExternal` + upload + `files.completeUploadExternal`,
+   scope `files:write`. A picture inside a message is an `image` block with
+   `slack_file: {id}`; the docs say the poster must have access to the file and do not
+   say whether a private, just-uploaded file works, so the bot retries on
+   `invalid_blocks` and falls back to an attachment. Not yet checked in Slack.
+

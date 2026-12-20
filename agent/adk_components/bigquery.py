@@ -12,7 +12,9 @@ from google.adk.agents import Agent
 from google.adk.integrations.bigquery import BigQueryCredentialsConfig, BigQueryToolset
 from google.adk.integrations.bigquery.config import BigQueryToolConfig, WriteMode
 from google.adk.models import BaseLlm
+from google.adk.tools.agent_tool import AgentTool
 
+from .charts import chart_maker
 from .models import gemini
 
 
@@ -40,6 +42,20 @@ def bigquery_readonly_toolset(*, max_gb_scanned: float = 2, max_rows: int = 50, 
     )
 
 
+CHARTS_INSTRUCTION = """
+Charts:
+- When the question asks for a chart, graph, plot, diagram or to "show" a trend or a
+  comparison visually, first get the data with `execute_sql`, then call `chart_maker`.
+- `chart_maker` sees nothing but your request. Put into it: what to draw (chart type,
+  title, axis labels, in the language of the question) and ALL the rows to plot, as
+  plain text, exactly as the query returned them.
+- The picture reaches the user by itself. In your answer say that the chart is
+  attached and what it shows, and still give the key figures. Never write file names.
+- If `chart_maker` reports a failure, say that the chart could not be drawn and give
+  the figures as text.
+"""
+
+
 def bigquery_analyst(
     dataset: str,
     *,
@@ -50,6 +66,7 @@ def bigquery_analyst(
     max_gb_scanned: float = 2,
     max_rows: int = 50,
     compute_project: str | None = None,
+    charts: bool = False,
     model: BaseLlm | str | None = None,
 ) -> Agent:
     """Creates an agent that answers questions with SELECT queries on one dataset.
@@ -65,6 +82,9 @@ def bigquery_analyst(
         max_rows: at most this many result rows are returned to the model.
         compute_project: project that runs and pays for the queries; default is the
             current project.
+        charts: also let it draw charts of query results (adk_components.chart_maker).
+            The picture is an artifact of the session, so the runner needs an
+            artifact service; `SlackBot` and `adk web` have one. Off by default.
         model: defaults to adk_components.gemini().
     """
     data_project, _, dataset_id = dataset.partition(".")
@@ -95,11 +115,16 @@ How to answer:
 - Do not invent numbers: every figure must come from a query result.
 - Answer in the language of the question.
 """
+    tools = [bigquery_readonly_toolset(max_gb_scanned=max_gb_scanned, max_rows=max_rows, compute_project=compute_project)]
+    if charts:
+        # An agent called as a tool (see charts.py).
+        tools.append(AgentTool(agent=chart_maker(model=model)))
+        instruction += CHARTS_INSTRUCTION
     return Agent(
         name=name,
         model=model or gemini(),
         description=description
         or f"Answers questions with numbers from the BigQuery dataset {dataset}{what}. Use it for anything that needs data, counts or statistics.",
         instruction=instruction + (f"\n{extra_instruction}\n" if extra_instruction else ""),
-        tools=[bigquery_readonly_toolset(max_gb_scanned=max_gb_scanned, max_rows=max_rows, compute_project=compute_project)],
+        tools=tools,
     )

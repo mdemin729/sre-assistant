@@ -64,6 +64,9 @@ How to work:
    answer yourself.
 4. If a specialist reports that it could not find something, say so; do not fill the
    gap with a guess.
+5. A specialist may attach a picture (a chart) to its answer. It reaches the user by
+   itself, next to your reply: mention it in a few words, never write a file name and
+   never say that you cannot show images.
 
 How to answer:
 {style}

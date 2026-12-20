@@ -17,6 +17,7 @@ This file keeps the design notes: why the library exists next to ADK, and how to
 | `models.py` | `gemini`, `default_model` |
 | `git/store.py`, `git/toolset.py`, `git/agent.py` | the clone store, `GitRepositoryToolset`, `repository_expert` |
 | `bigquery.py` | `bigquery_readonly_toolset`, `bigquery_analyst` |
+| `charts.py` | `chart_maker`: a chart from data, drawn by Gemini's code execution, returned as an artifact |
 | `coordinator.py` | `coordinator`, `CHAT_STYLE` |
 | `slack/client.py`, `slack/bot.py` | Slack Socket Mode and Web API client, `SlackBot` |
 

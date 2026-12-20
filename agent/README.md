@@ -399,7 +399,7 @@ instructions. The default description is built from the repository descriptions.
 ### `bigquery_readonly_toolset` and `bigquery_analyst` — numbers from BigQuery
 
 ```python
-bigquery_analyst("project.dataset", about="what the data is", max_gb_scanned=2, max_rows=50, compute_project=None)
+bigquery_analyst("project.dataset", about="what the data is", max_gb_scanned=2, max_rows=50, compute_project=None, charts=False)
 bigquery_readonly_toolset(max_gb_scanned=2, max_rows=50, compute_project=None)
 ```
 
@@ -411,6 +411,28 @@ an instruction for one dataset: look at the schema first, never invent a number.
 
 The identity needs `roles/bigquery.jobUser` in the compute project and read access to
 the data.
+
+With `charts=True` (the `bigquery.charts` setting) the analyst can also draw a chart of
+a query result: it calls `chart_maker`, below.
+
+### `chart_maker` — a chart from data, as a picture
+
+```python
+chart_maker(name="chart_maker", extra_instruction="", model=None)
+Agent(..., tools=[AgentTool(agent=chart_maker())])      # how another agent uses it
+```
+
+An agent that writes matplotlib code for the data in its request; Gemini runs the code
+itself ("code execution", a tool built into the model, in Google's sandbox). Nothing
+is installed and no generated code runs in your process. No extra IAM role either: it
+is a model call.
+
+The picture is not part of the text answer. ADK stores it as an **artifact**: a named
+file that belongs to the session, kept by the runner's artifact service. An artifact
+saved by an agent that was called as a tool, several levels down, still ends up with
+the outermost runner. Whoever shows the answer picks it up there: `adk web` displays
+it, `SlackBot` posts it inside its reply. A runner without an artifact service fails
+when a chart is made, which is why `charts` is off by default.
 
 ### `coordinator` — one agent in front of several
 
@@ -429,7 +451,7 @@ plain Markdown) is the default.
 
 ```python
 SlackBot(agent, connection=SlackConnection(...) or "slack/main", session_service=None,
-         read_threads=True, max_parallel=4, working_reaction="eyes").run()
+         artifact_service=None, read_threads=True, max_parallel=4, working_reaction="eyes").run()
 ```
 
 Answers direct messages and mentions in channels it was invited to; never joins a
@@ -439,7 +461,14 @@ thread it reads the thread from Slack and hands the agent the messages it has no
 seen. Converts the model's Markdown to Slack formatting. Uses Socket Mode: an outbound
 WebSocket, so the process needs no public address. Sessions are kept in memory unless
 a `session_service` is given; `settings.session_service()` builds one from the
-`sessions` section (above), and with a lasting store a dialogue survives a restart. The Slack app's settings and scopes:
+`sessions` section (above), and with a lasting store a dialogue survives a restart.
+
+Pictures the agent makes while answering (artifacts, e.g. a chart) are posted inside
+the reply, under the text: the file is uploaded to Slack privately and the message
+refers to it from an image block. This needs the bot token scope `files:write`. If
+Slack refuses the block, the text is posted and the picture follows as an ordinary
+attachment; without the scope the answer arrives with a line saying why there is no
+picture. The Slack app's settings and scopes:
 [`slack_bot/README.md`](slack_bot/README.md).
 
 ### `gemini` — the model
@@ -811,6 +840,8 @@ Checked on 2026-12-17 and 2026-12-18 with google-adk 2.16.1.
 | Sessions in memory and in SQLite: one session per thread, thread context, a new process continues the dialogue, simultaneous messages | pass (`tests/sessions/test_sessions.py`; a fake Slack and an agent without a model) |
 | The same against the managed Sessions service, in an empty Agent Runtime instance | pass (`tests/sessions/test_sessions.py --cloud <id>`, run with the owner's credentials) |
 | Slack bot in Cloud Run with `sessions.store: agent_platform` | checked on 2026-12-20 under the bot's own identity and its conditional role: get, create, list events and append event all succeed; a question in a thread on one revision, the next one in the same thread on a new revision: the session is found, not created, and "thread context: 0 unseen message(s) of 8" |
+| `chart_maker` alone, and `slack_assistant` asked for "a chart of orders per month in 2024" (2026-12-20, `gemini-3.5-flash-lite`) | pass: one PNG artifact reached the outermost runner through two levels of agents-as-tools; the chart matched the figures in the text, Cyrillic labels included |
+| Slack bot with a picture: upload, image inside the message, both fallbacks | pass against a fake Slack (`tests/sessions/test_sessions.py`); **not yet checked in Slack itself** |
 | `tests/gitlab/test.sh` configured from `tests/gitlab/config`; `--secret-manager` as a profile that repoints the connection | pass, both |
 
 Not verified: a real second profile for `agent/config` (there is one environment);

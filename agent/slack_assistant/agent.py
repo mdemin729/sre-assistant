@@ -23,6 +23,7 @@ root_agent = coordinator(
             # Which dataset is a setting (agent/config), so a profile can point at test data.
             dataset=settings.bigquery.dataset,
             about=settings.bigquery.about,
+            charts=settings.bigquery.charts,
         ),
     ],
 )
