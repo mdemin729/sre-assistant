@@ -809,7 +809,7 @@ Checked on 2026-12-17 and 2026-12-18 with google-adk 2.16.1.
 | `examples/data_analyst` in Agent Runtime with `pydantic-settings` in its requirements | pass: answered a BigQuery question |
 | Sessions in memory and in SQLite: one session per thread, thread context, a new process continues the dialogue, simultaneous messages | pass (`tests/sessions/test_sessions.py`; a fake Slack and an agent without a model) |
 | The same against the managed Sessions service, in an empty Agent Runtime instance | pass (`tests/sessions/test_sessions.py --cloud <id>`, run with the owner's credentials) |
-| Slack bot in Cloud Run with `sessions.store: agent_platform` | deployed, "connected to Slack"; a dialogue across a restart, under the bot's own identity and its conditional role, **not yet checked** |
+| Slack bot in Cloud Run with `sessions.store: agent_platform` | checked on 2026-12-20 under the bot's own identity and its conditional role: get, create, list events and append event all succeed; a question in a thread on one revision, the next one in the same thread on a new revision: the session is found, not created, and "thread context: 0 unseen message(s) of 8" |
 | `tests/gitlab/test.sh` configured from `tests/gitlab/config`; `--secret-manager` as a profile that repoints the connection | pass, both |
 
 Not verified: a real second profile for `agent/config` (there is one environment);
