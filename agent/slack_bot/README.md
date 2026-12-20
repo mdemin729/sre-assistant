@@ -55,10 +55,34 @@ reads the thread from Slack again.
 
 ## Slack app
 
-The same app as for the Langflow bot (`lowcode/docs/SLACK-BOT.md`): Socket Mode on, an
-app-level token with `connections:write`, bot scopes `app_mentions:read`, `chat:write`,
-`im:history`, `reactions:write`, event subscriptions `app_mention` and `message.im`,
-the Messages tab enabled in App Home.
+What the bot needs from a Slack app: Socket Mode on, an app-level token with
+`connections:write`, bot scopes `app_mentions:read`, `chat:write`, `reactions:write`,
+`im:history` and, to read threads, `channels:history`, `groups:history`,
+`mpim:history`; event subscriptions `app_mention` and `message.im`; the Messages tab
+enabled in App Home. The deployed bot uses the app that was first made for the Langflow
+bot (`lowcode/docs/SLACK-BOT.md`), which has all of that.
+
+### A new app (for a test, or a second workspace)
+
+All of the above is in [`slack-app-manifest.yaml`](slack-app-manifest.yaml):
+
+1. <https://api.slack.com/apps> -> *Create New App* -> *From a manifest* -> pick the
+   workspace -> paste the file (change the two names in it first if the workspace
+   already has the main app) -> *Create*.
+2. *Basic Information* -> *App-Level Tokens* -> *Generate Token and Scopes*: add the
+   scope `connections:write`. This is the `xapp-...` token; a manifest cannot make it.
+3. *Install App* -> *Install to Workspace*. *OAuth & Permissions* then shows the *Bot
+   User OAuth Token*, `xoxb-...`.
+4. Store the two tokens (next section). For a second app next to the main one, store
+   them under other secret names and point the connection `slack/main` at those names
+   in a profile file (`agent/config/<profile>.yaml`, see `agent/README.md`); a bot in
+   Cloud Run also needs `roles/secretmanager.secretAccessor` on them
+   (`scripts/51-deploy-slack-bot.sh` grants it for the two default names only).
+5. In Slack, invite the app to a channel (`/invite @sre-assistant`) or write to it
+   directly.
+
+Not checked: this manifest has not been pasted into Slack yet; the field names come
+from Slack's manifest reference.
 
 Only one program should hold the app's socket: Slack hands each event to one of the
 open connections. Stop the Langflow listener (or pause its trigger) while this bot runs.

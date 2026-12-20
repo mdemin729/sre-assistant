@@ -1,0 +1,41 @@
+# Manifest of a Slack app for the ADK Slack bot (agent/slack_bot, component SlackBot).
+# Paste it at https://api.slack.com/apps -> Create New App -> From a manifest.
+# Field names checked against https://docs.slack.dev/reference/app-manifest on 2026-12-20.
+#
+# The manifest cannot create tokens; after creating the app see agent/slack_bot/README.md
+# ("Slack app") for the two that are made by hand.
+#
+# Change the two names for a second app (a test app next to the main one).
+display_information:
+  name: SRE Assistant
+  description: Answers questions about code repositories and data (ADK agent).
+features:
+  bot_user:
+    display_name: sre-assistant
+    always_online: true
+  app_home:
+    home_tab_enabled: false
+    # Both lines are needed for direct messages: without them Slack shows "Sending
+    # messages to this app has been turned off".
+    messages_tab_enabled: true
+    messages_tab_read_only_enabled: false
+oauth_config:
+  scopes:
+    bot:
+      - app_mentions:read   # the event app_mention
+      - chat:write          # post answers
+      - reactions:write     # the "working on it" reaction
+      - im:history          # direct messages, and their threads
+      - channels:history    # read a thread in a public channel (SlackBot read_threads)
+      - groups:history      # the same in a private channel
+      - mpim:history        # the same in a group direct message
+settings:
+  event_subscriptions:
+    bot_events:
+      - app_mention         # @name in a channel the app was invited to
+      - message.im          # a direct message to the app
+  interactivity:
+    is_enabled: false
+  org_deploy_enabled: false
+  socket_mode_enabled: true   # events come through a connection the bot opens itself
+  token_rotation_enabled: false
