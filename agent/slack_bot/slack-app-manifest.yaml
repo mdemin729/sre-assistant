@@ -6,6 +6,23 @@
 # ("Slack app") for the two that are made by hand.
 #
 # Change the two names for a second app (a test app next to the main one).
+#
+# LIMITING THE APP TO CERTAIN CHANNELS. A manifest has no list of channels: there is no
+# field for it. What the app can reach is decided by two things.
+#   1. Membership. With a bot token the app reads and hears only conversations it was
+#      added to (/invite @sre-assistant); a mention elsewhere is not delivered to it
+#      unless the person accepts Slack's offer to invite it. So the list of channels
+#      is the list of channels somebody invited it to. This manifest deliberately has
+#      no channels:join scope, with which the app could join public channels itself.
+#   2. Scopes, per KIND of conversation. Remove a line below to close a whole kind:
+#        channels:history   public channels    (without it: no thread context there)
+#        groups:history     private channels
+#        mpim:history       group direct messages
+#        im:history + the event message.im     direct messages to the app
+#      The narrowest app that still answers mentions keeps only app_mentions:read,
+#      chat:write and reactions:write, and the event app_mention.
+# Source: Slack's pages for conversations.history, channels:history and app_mention,
+# read on 2026-12-20.
 display_information:
   name: SRE Assistant
   description: Answers questions about code repositories and data (ADK agent).
