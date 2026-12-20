@@ -73,6 +73,12 @@ Open <http://localhost:7861>, user `admin`, password `LANGFLOW_SUPERUSER_PASSWOR
 Standing cost: Cloud SQL `db-f1-micro` with 10 GB, about 10 USD per month while it
 runs. Cloud Run scales to zero. Everything else is pay-per-use.
 
+**Stopped on 2026-12-20** (`bash scripts/40-stop.sh`; start again with
+`bash scripts/41-start.sh`). Scale to zero only holds while nobody calls the service:
+an open browser tab with the flow editor polls Langflow once a minute, which kept one
+instance running, and writing about 280,000 database spans a day to Cloud Trace, for
+days. Stop the service, or close the tab, when you are done.
+
 ```bash
 cd lowcode
 bash scripts/30-cloud-infra.sh     # APIs, registry, service account and roles, Cloud SQL, secrets

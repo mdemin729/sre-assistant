@@ -533,5 +533,25 @@ package and not run.
    scope `files:write`. A picture inside a message is an `image` block with
    `slack_file: {id}`; the docs say the poster must have access to the file and do not
    say whether a private, just-uploaded file works, so the bot retries on
-   `invalid_blocks` and falls back to an attachment. Not yet checked in Slack.
+   `invalid_blocks` and falls back to an attachment. In Slack on 2026-12-20 the image
+   block with a private, just-uploaded file was accepted every time (five answers,
+   up to three pictures each); the fallback was never needed.
+
+## Traces from a process of our own (package read and probe on 2026-12-20, google-adk 2.16.1)
+
+1. **ADK instruments itself; only the exporter is missing.** `--otel_to_cloud` exists
+   for Agent Runtime and for `adk web`/`adk api_server`; a process that builds its own
+   `Runner` calls `google.adk.telemetry.google_cloud.get_gcp_exporters` and
+   `...setup.maybe_set_otel_providers` (wrapped in `export_traces_to_cloud`).
+2. **Two more packages**, both optional dependencies of ADK itself
+   (`google-adk[gcp]`): `opentelemetry-exporter-otlp-proto-http` (without it ADK logs a
+   warning and exports nothing) and `opentelemetry-resourcedetector-gcp`.
+3. **Role**: `roles/telemetry.tracesWriter`, a single permission. The spans go to
+   `telemetry.googleapis.com/v1/traces` (OTLP), not to the older Cloud Trace API.
+4. **An agent called as a tool has its own session id.** `AgentTool` runs the called
+   agent in a session of its own, so only the spans of the outermost agent carry the
+   stored session id in `gen_ai.conversation.id`; the inner ones are found through the
+   trace, not through that attribute.
+5. **An idle Langflow was not idle.** The low-code service (scale to zero) ran for
+   days because an open editor tab polled it every minute; see `lowcode/README.md`.
 

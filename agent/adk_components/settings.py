@@ -130,6 +130,12 @@ class SessionSettings(_Section):
 _ENGINE_NAME = r"(?:projects/(?P<project>[^/]+)/locations/(?P<location>[^/]+)/reasoningEngines/)?(?P<id>\d+)"
 
 
+class TelemetrySettings(_Section):
+    # Send ADK's spans to Cloud Trace (adk_components.export_traces_to_cloud). Off by
+    # default: a laptop run should not write into the project's traces unasked.
+    traces: bool = False
+
+
 class Settings(BaseSettings):
     """The settings the components of this library need. A flow with settings of its
     own subclasses this and adds fields; they are layered the same way."""
@@ -143,6 +149,7 @@ class Settings(BaseSettings):
     git: GitSettings = GitSettings()
     bigquery: BigQuerySettings | None = None
     sessions: SessionSettings = SessionSettings()
+    telemetry: TelemetrySettings = TelemetrySettings()
 
     # The folder that holds config/: relative paths in the settings start there.
     _base_dir: Path = PrivateAttr(default_factory=Path.cwd)

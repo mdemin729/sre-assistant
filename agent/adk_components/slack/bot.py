@@ -85,6 +85,13 @@ def session_key(channel: str, anchor: str) -> tuple[str, str]:
     return f"slack-{channel}", session_id
 
 
+def configure_logging() -> None:
+    """The log format of the bot. `SlackBot.run` calls it; a start script calls it
+    earlier if something before `run` should already be logged (the trace export)."""
+    logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    logging.getLogger("httpx").setLevel(logging.WARNING)  # it logs every request URL otherwise
+
+
 class SlackBot:
     def __init__(
         self,
@@ -154,8 +161,7 @@ class SlackBot:
 
     def run(self) -> None:
         """Runs the bot until the process is stopped."""
-        logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-        logging.getLogger("httpx").setLevel(logging.WARNING)  # it logs every request URL otherwise
+        configure_logging()
         asyncio.run(self.serve())
 
     async def serve(self) -> None:

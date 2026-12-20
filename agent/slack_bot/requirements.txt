@@ -6,3 +6,6 @@ google-cloud-agentplatform>=2.2
 google-cloud-bigquery>=3
 google-cloud-secret-manager>=2
 pydantic-settings>=2.15
+# Trace export to Cloud Trace (telemetry.traces: true); the packages of google-adk[gcp] that it needs.
+opentelemetry-exporter-otlp-proto-http>=1.36
+opentelemetry-resourcedetector-gcp>=1.9.0a0

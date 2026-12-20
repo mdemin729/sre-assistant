@@ -147,6 +147,17 @@ secrets (`docs/IAM.md`).
 Run the bot in one place at a time: with a local copy also connected, Slack gives each
 message to one of the two.
 
+## Where to look at what the bot did
+
+| What | Where |
+|---|---|
+| Dialogues: messages, tool calls with arguments and results, answers | Console > Agent Platform > the instance `slack-bot-sessions` > Sessions. Session id: `slack-<channel>-<thread>` |
+| The path of one question through the agents, with durations and tokens | [Trace Explorer](https://console.cloud.google.com/traces/explorer), *OpenTelemetry service* = `slack-bot`; `gen_ai.conversation.id` is the session id |
+| The process: start, each question and answer, errors | Cloud Run > `slack-bot` > Logs |
+
+The Traces tab of the instance `slack-bot-sessions` is not expected to show the bot:
+the spans come from Cloud Run, not from that instance (not checked).
+
 ## State
 
 | Stage | What | State |

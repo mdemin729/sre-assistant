@@ -22,7 +22,7 @@ MEMBER="serviceAccount:${RUN_SA_EMAIL}"
 ROLE_ID="geminiCaller"
 
 gcloud services enable run.googleapis.com cloudbuild.googleapis.com secretmanager.googleapis.com \
-  aiplatform.googleapis.com bigquery.googleapis.com --project "${PROJECT_ID}" >/dev/null
+  aiplatform.googleapis.com bigquery.googleapis.com telemetry.googleapis.com cloudtrace.googleapis.com --project "${PROJECT_ID}" >/dev/null
 
 bash "${SCRIPT_DIR}/05-setup-build-sa.sh"
 BUILD_SA_EMAIL="run-builder@${PROJECT_ID}.iam.gserviceaccount.com"
@@ -58,6 +58,10 @@ for secret in slack-bot-app-token slack-bot-bot-token; do
   gcloud secrets add-iam-policy-binding "${secret}" --project="${PROJECT_ID}" --member="${MEMBER}" \
     --role="roles/secretmanager.secretAccessor" --quiet >/dev/null
 done
+# Write traces of the agents' steps (adk_components.export_traces_to_cloud): one
+# permission, telemetry.traces.write.
+gcloud projects add-iam-policy-binding "${PROJECT_ID}" --member="${MEMBER}" \
+  --role="roles/telemetry.tracesWriter" --condition=None --quiet >/dev/null
 # Keep dialogues in the Sessions service. Session roles exist only at project level,
 # so a condition narrows this one to sessions whose owner starts with "slack-": that is
 # how the bot names the owner (adk_components/slack/bot.py, session_key), and it keeps
@@ -86,7 +90,7 @@ if [[ -n "${EXISTING}" && "${EXISTING}" != "${SESSION_ROLE}"$'\t'"${EXPRESSION}"
 fi
 gcloud projects add-iam-policy-binding "${PROJECT_ID}" --member="${MEMBER}" \
   --role="${SESSION_ROLE}" --condition-from-file="${CONDITION_FILE}" --quiet >/dev/null
-echo ">> ${RUN_SA_EMAIL}: geminiCaller, bigquery.jobUser, secretAccessor on its two secrets,"
+echo ">> ${RUN_SA_EMAIL}: geminiCaller, bigquery.jobUser, telemetry.tracesWriter, secretAccessor on its two secrets,"
 echo "   aiplatform.sessionUser on sessions owned by 'slack-...' (store ${SESSION_STORE_ID})"
 
 gcloud run deploy "${SERVICE}" \
@@ -97,7 +101,7 @@ gcloud run deploy "${SERVICE}" \
   --no-allow-unauthenticated --ingress=internal \
   --cpu=1 --memory=1Gi \
   --min-instances=1 --max-instances=1 --no-cpu-throttling \
-  --set-env-vars="GOOGLE_GENAI_USE_ENTERPRISE=true,GOOGLE_CLOUD_PROJECT=${PROJECT_ID},GOOGLE_CLOUD_LOCATION=${REGION},FLOW_SESSIONS__STORE=agent_platform,FLOW_SESSIONS__AGENT_ENGINE=${SESSION_STORE_ID}" \
+  --set-env-vars="GOOGLE_GENAI_USE_ENTERPRISE=true,GOOGLE_CLOUD_PROJECT=${PROJECT_ID},GOOGLE_CLOUD_LOCATION=${REGION},FLOW_SESSIONS__STORE=agent_platform,FLOW_SESSIONS__AGENT_ENGINE=${SESSION_STORE_ID},FLOW_TELEMETRY__TRACES=true" \
   --clear-secrets \
   --quiet
 

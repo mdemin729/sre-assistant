@@ -304,6 +304,7 @@ usually splits like this: *how to reach a system* (host, secrets) is a connectio
 | `git` | `cache_dir`, `allow_http` |
 | `bigquery` | `dataset`, `about` |
 | `sessions` | `store` (`memory`, `sqlite`, `agent_platform`), `path` (sqlite file), `agent_engine` (instance id or resource name), `ttl_days` (agent_platform; 30) |
+| `telemetry` | `traces`: send the agents' steps to Cloud Trace (`export_traces_to_cloud`). Off by default; on in the deployed Slack bot |
 
 ### Sessions — where dialogues are kept
 
@@ -470,6 +471,25 @@ Slack refuses the block, the text is posted and the picture follows as an ordina
 attachment; without the scope the answer arrives with a line saying why there is no
 picture. The Slack app's settings and scopes:
 [`slack_bot/README.md`](slack_bot/README.md).
+
+### `export_traces_to_cloud` — the agents' steps in Cloud Trace
+
+```python
+export_traces_to_cloud("slack-bot")     # once, at start; slack_bot/__main__.py does it when telemetry.traces is true
+```
+
+ADK records a span for every invocation, model call, tool call and agent called as a
+tool; this attaches Google's exporter so they reach the project. One question is one
+trace: `invoke_agent slack_assistant` -> `execute_tool data_analyst` ->
+`invoke_agent data_analyst` -> `execute_tool execute_sql`, with durations and token
+counts. Look in [Trace Explorer](https://console.cloud.google.com/traces/explorer),
+filter *OpenTelemetry service* = `slack-bot`. The spans of the outermost agent carry
+the session id as `gen_ai.conversation.id`, the same id as in the Sessions service and
+in the bot's log line "question from ... (session ...)". Question and answer text is
+not in the spans; it is in the session's events.
+
+Needs `roles/telemetry.tracesWriter`. Agents in Agent Runtime get the same from the
+deploy flag `--otel_to_cloud` and need none of this.
 
 ### `gemini` — the model
 
@@ -841,7 +861,8 @@ Checked on 2026-12-17 and 2026-12-18 with google-adk 2.16.1.
 | The same against the managed Sessions service, in an empty Agent Runtime instance | pass (`tests/sessions/test_sessions.py --cloud <id>`, run with the owner's credentials) |
 | Slack bot in Cloud Run with `sessions.store: agent_platform` | checked on 2026-12-20 under the bot's own identity and its conditional role: get, create, list events and append event all succeed; a question in a thread on one revision, the next one in the same thread on a new revision: the session is found, not created, and "thread context: 0 unseen message(s) of 8" |
 | `chart_maker` alone, and `slack_assistant` asked for "a chart of orders per month in 2024" (2026-12-20, `gemini-3.5-flash-lite`) | pass: one PNG artifact reached the outermost runner through two levels of agents-as-tools; the chart matched the figures in the text, Cyrillic labels included |
-| Slack bot with a picture: upload, image inside the message, both fallbacks | pass against a fake Slack (`tests/sessions/test_sessions.py`); **not yet checked in Slack itself** |
+| Slack bot with a picture: upload, image inside the message, both fallbacks | pass against a fake Slack (`tests/sessions/test_sessions.py`). In Slack on 2026-12-20: five answers with one or three charts each were posted with image blocks and no fallback was logged (read from the bot's log; the owner asked the questions) |
+| Trace export from a process of our own (`export_traces_to_cloud`, run on a laptop, 2026-12-20) | pass: one trace of 14 spans in Cloud Trace for one question, coordinator -> analyst -> BigQuery tools, session id on the outer spans |
 | `tests/gitlab/test.sh` configured from `tests/gitlab/config`; `--secret-manager` as a profile that repoints the connection | pass, both |
 
 Not verified: a real second profile for `agent/config` (there is one environment);

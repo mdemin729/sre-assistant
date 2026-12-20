@@ -23,6 +23,11 @@ sessions:
   store: sqlite            # memory | sqlite | agent_platform
   path: .adk/sessions.db   # relative to this folder's parent (agent/)
 
+# Traces of the agents' steps in Cloud Trace. Off here; the deployed Slack bot turns it
+# on with FLOW_TELEMETRY__TRACES=true (scripts/51-deploy-slack-bot.sh).
+telemetry:
+  traces: false
+
 # The knowledge base of the repository assistant.
 repositories:
   adk-python:

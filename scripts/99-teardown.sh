@@ -148,7 +148,7 @@ unbind() {  # unbind <service account name> <role>...
 }
 
 step "Project-level IAM bindings of the Slack bot and of the low-code runtime"
-unbind slack-bot "projects/${PROJECT_ID}/roles/geminiCaller" roles/bigquery.jobUser
+unbind slack-bot "projects/${PROJECT_ID}/roles/geminiCaller" roles/bigquery.jobUser roles/telemetry.tracesWriter
 # This one has a condition (51-deploy-slack-bot.sh); --all removes it whatever it is.
 try gcloud projects remove-iam-policy-binding "${PROJECT_ID}" \
   --member="serviceAccount:slack-bot@${PROJECT_ID}.iam.gserviceaccount.com" \
