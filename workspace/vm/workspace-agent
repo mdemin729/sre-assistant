@@ -1,0 +1,57 @@
+#!/bin/bash
+# The one thing the runner may do as the agent's user. Installed root-owned as
+# /usr/local/bin/workspace-agent; sudo lets the user `runner` run it as `agent` and
+# nothing else (see vm/startup.sh). The runner itself cannot write the agent's files
+# or signal its processes, and the agent cannot write the runner's.
+#
+#   workspace-agent run [--session <id>]   start the agent; the request is on standard input
+#   workspace-agent kill <pid>             end the run that sudo process <pid> started
+#   workspace-agent sweep                  end every process of this user
+set -u
+
+case "${1:-}" in
+  run)
+    shift
+    # Nothing but a session id is taken from the caller.
+    if [[ $# -eq 0 ]]; then
+      args=()
+    elif [[ $# -eq 2 && "$1" == "--session" && "$2" =~ ^ses_[A-Za-z0-9]+$ ]]; then
+      args=(--session "$2")
+    else
+      echo "usage: workspace-agent run [--session <id>]" >&2
+      exit 2
+    fi
+    set -a
+    . /etc/workspace-agent.env
+    set +a
+    cd /home/agent/repos || exit 1
+    exec opencode run --format json "${args[@]}"
+    ;;
+  kill)
+    [[ "${2:-}" =~ ^[0-9]+$ ]] || exit 2
+    # Everything that descends from the sudo process, then its process group: a
+    # command of the agent may have left the group but not yet its parent.
+    pids=()
+    queue=("$2")
+    while ((${#queue[@]})); do
+      parent="${queue[0]}"
+      queue=("${queue[@]:1}")
+      for child in $(pgrep -P "${parent}"); do
+        pids+=("${child}")
+        queue+=("${child}")
+      done
+    done
+    ((${#pids[@]})) && kill -KILL "${pids[@]}" 2>/dev/null
+    kill -KILL -- "-$2" 2>/dev/null
+    exit 0
+    ;;
+  sweep)
+    # -1: every process this user may signal, this shell included.
+    kill -KILL -1 2>/dev/null
+    exit 0
+    ;;
+  *)
+    echo "usage: workspace-agent run|kill|sweep" >&2
+    exit 2
+    ;;
+esac

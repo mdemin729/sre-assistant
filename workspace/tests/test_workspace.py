@@ -4,6 +4,7 @@
 """
 
 import json
+import os
 import sys
 import tempfile
 import threading
@@ -85,9 +86,15 @@ def test_runner(tmp: Path):
     broken = runner.ask("slack-c1-5", "broken")
     check(broken["stopped"] == "error" and broken["error"] == "model said no", "an error of the agent is reported")
 
-    (tmp / "state" / "sessions.json").write_text(json.dumps({"slack-c1-6": "ses_lost"}))
+    (tmp / "state" / "sessions.json").write_text(json.dumps({"slack-c1-6": "ses_lost", "slack-c1-8": "ses_kept"}))
     lost = runner.ask("slack-c1-6", "hello")
     check(lost["stopped"] is None and lost["session"] == "ses_new", "a session OpenCode lost is replaced by a new one")
+    down = runner.ask("slack-c1-8", "unavailable")
+    kept = json.loads((tmp / "state" / "sessions.json").read_text())["slack-c1-8"]
+    check(down["stopped"] == "error" and down["error"] == "503 try again" and kept == "ses_kept",
+          "an error of the model does not cost a conversation its session")
+    (tmp / "state" / "sessions.json").write_text(json.dumps({"slack-c1-9": "--model x"}))
+    check("(session ses_new)" in runner.ask("slack-c1-9", "hi")["answer"], "a stored session id that is not one is not used")
 
     check(0.6 < runner.spent_today() < 1.0, "what the requests cost is added up for the day")
     (tmp / "state" / "spend.json").write_text(json.dumps({"date": runner_module._today(), "usd": 5.0}))
@@ -96,6 +103,26 @@ def test_runner(tmp: Path):
     check(runner.ask("slack-c1-7", "hi")["stopped"] is None, "yesterday's spending does not count today")
     check(refused(lambda: runner.ask("../etc", "hi"), 400) and refused(lambda: runner.ask("ok", " "), 400),
           "a bad key and an empty text are refused")
+
+
+def test_queue_and_control(tmp: Path):
+    log = tmp / "control.log"
+    os.environ["FAKE_CONTROL_LOG"] = str(log)
+    control = (sys.executable, str(HERE / "fake_control.py"))
+    runner = Runner(state=tmp / "queue", workdir=tmp, command=FAKE, control=control, queue_seconds=0.3,
+                    limits={"timeout_seconds": 3, "parallel": 1})
+    results = {}
+    slow = threading.Thread(target=lambda: results.update(slow=runner.ask("slack-c3-1", "slow")))
+    slow.start()
+    while runner._running == 0:        # until the agent is working on it
+        threading.Event().wait(0.05)
+    check(refused(lambda: runner.ask("slack-c3-1", "next"), 503), "a second request of a busy conversation is refused, not queued for minutes")
+    check(refused(lambda: runner.ask("slack-c3-2", "other"), 503), "a request is refused when every slot is taken")
+    slow.join()
+    asked = log.read_text().split()
+    check(results["slow"]["stopped"] == "timeout" and asked[0] == "kill", "a request that is stopped is ended through the helper")
+    check(asked[-1] == "sweep", "when nothing is being answered, what the agent left running is swept away")
+    check(runner.ask("slack-c3-2", "other")["stopped"] is None, "the slot is free again afterwards")
 
 
 def test_http(tmp: Path):
@@ -129,5 +156,6 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as folder:
         test_blueprint(Path(folder))
         test_runner(Path(folder))
+        test_queue_and_control(Path(folder))
         test_http(Path(folder))
     print("ALL CHECKS PASSED")

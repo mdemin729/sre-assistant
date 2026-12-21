@@ -2,7 +2,9 @@
 
 Reads the request from standard input and prints the events OpenCode 1.x prints. The
 first word of the request chooses the behaviour: `slow` never finishes, `costly` runs
-tool steps for ever, `broken` reports an error, anything else is answered at once.
+tool steps for ever, `broken` reports an error after a step, `unavailable` reports one
+before any step (a model that is briefly down), anything else is answered at once. The
+session `ses_lost` is one OpenCode does not have.
 """
 
 import json
@@ -19,7 +21,11 @@ def emit(kind, **part):
 
 
 if session == "ses_lost":
-    print(json.dumps({"type": "error", "sessionID": session, "error": {"name": "NotFound"}}), flush=True)
+    print("Error: Session not found", file=sys.stderr, flush=True)   # as OpenCode 1.19.6 says it
+    sys.exit(1)
+if text.startswith("unavailable"):
+    print(json.dumps({"type": "error", "sessionID": session,
+                      "error": {"name": "APIError", "data": {"message": "503 try again"}}}), flush=True)
     sys.exit(1)
 if text.startswith("broken"):
     emit("step_start")

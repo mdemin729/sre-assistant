@@ -16,9 +16,9 @@ flowchart LR
     U[Person in Slack] --> B[slack-bot<br/>Cloud Run]
     B -->|"ask_engineer(request)<br/>ID token, private network"| R[runner<br/>port 8080]
     subgraph VM["VM workspace (e2-medium)"]
-        R -->|"opencode run --session"| O[OpenCode]
+        R -->|"sudo -u agent: opencode run --session"| O[OpenCode]
         O --> W["~/repos: clones<br/>~/.config/opencode: skills, rules"]
-        R --> S["~/state: thread -> session, spend"]
+        R --> S["/var/lib/workspace-runner:<br/>thread -> session, spend, limits"]
     end
     O -->|"VM's service account"| G[Gemini on Vertex AI]
     BK[(bucket: bundle.tgz)] -->|at boot| VM
@@ -34,6 +34,7 @@ flowchart LR
 | `runner/runner.py` | The HTTP service on the VM that hands requests to the agent (standard library only) |
 | `runner/blueprint.py` | Checks `blueprint.yaml` and applies it on the VM |
 | `vm/startup.sh` | Runs at every boot of the VM: installs, fetches the bundle, applies, starts the runner |
+| `vm/workspace-agent` | The helper through which the runner starts and stops the agent as another user |
 | `tests/` | Checks of the blueprint and the runner, with a script in place of OpenCode |
 | `../scripts/60-deploy-workspace.sh` | Creates or updates everything in Google Cloud |
 | `../agent/adk_components/workspace.py` | `workspace_engineer`: the tool the Slack bot calls |
@@ -127,7 +128,8 @@ POST /v1/sessions/<key>/messages      Authorization: Bearer <Google ID token, au
 {"text": "..."}
 -> 200 {"answer": "...", "session": "ses_...", "cost_usd": 0.03, "steps": 3,
         "commands": ["bash: rg ..."], "stopped": null | "timeout" | "cost" | "error", "error": null}
--> 400 bad key or text, 401 no valid token, 429 the day's budget is spent
+-> 400 bad key or text, 401 no valid token, 429 the day's budget is spent,
+   503 busy: the conversation's previous request is still running, or every slot is taken
 ```
 
 `<key>` is lower-case letters, digits and `-`. The bot sends the id of its own session of
@@ -170,6 +172,18 @@ Rules in `home/AGENTS.md` ask the agent to behave; what actually limits it:
 
 - The VM's service account `workspace-agent` may call models, read the bundle bucket and
   read the token secrets the blueprint names. It has no other role in the project.
+- Two users on the machine. The runner (`runner`) keeps its books in
+  `/var/lib/workspace-runner`, which the agent (`agent`) cannot read or write; it starts
+  and stops the agent through `vm/workspace-agent`, the one command sudo lets it run as
+  `agent`. The agent has no sudo.
+- The agent's home is a list of what may be there, rebuilt at every boot and owned by
+  root: its OpenCode configuration, rules, skills and the knowledge file are read-only to
+  it, and so is every other place OpenCode would read instructions from (`~/.claude`,
+  `~/.agents`, an `opencode.json` next to the clones). The agent writes only in its
+  clones, `~/scratch` and OpenCode's own data. Checked on the VM: each of those writes
+  answers "Permission denied".
+- When no request is being answered, every process of the agent's user is ended, so a
+  command that a request left running does not outlive it for long.
 - Repository tokens are read-only, and the agent cannot push without one.
 - The VM takes no connections from the internet: one firewall rule opens port 8080 to
   the project's own subnet and to IAP tunnels, and the runner serves only callers whose
@@ -177,7 +191,9 @@ Rules in `home/AGENTS.md` ask the agent to behave; what actually limits it:
 - A request's text is passed on standard input, never as a command-line argument.
 
 Known and accepted for a proof of concept: all sessions share one user and one disk, so
-one thread's agent can read another's scratch files; the agent can reach the internet
+one thread's agent can read another's scratch files and OpenCode's stored sessions, and
+can change files inside a clone (an `AGENTS.md` in a repository is read when the agent
+works there) until the next boot; the agent can reach the internet
 (it needs the git hosts and Vertex AI), so a request can make it send what it can read;
 the bot talks to the runner over HTTP inside the project's network; the default network
 of the project still has `default-allow-ssh`.

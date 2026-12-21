@@ -17,6 +17,12 @@ docs/FINDINGS.md.)
 Callers prove who they are with a Google ID token (`Authorization: Bearer ...`); only
 the service accounts named in RUNNER_CALLERS are served.
 
+The runner and the agent are two users of the machine. The runner's books (which
+session belongs to which key, what was spent, the limits) are files the agent cannot
+write, and the runner starts and stops the agent through one helper that sudo lets it
+run as the agent's user (vm/workspace-agent). Otherwise a request could talk the agent
+into resetting its own budget.
+
 Standard library only: it runs with the Python of the VM's image.
 """
 
@@ -42,8 +48,11 @@ KEY = re.compile(r"^[a-z0-9][a-z0-9-]{0,79}$")
 ROUTE = re.compile(r"^/v1/sessions/([^/]+)/messages$")
 MAX_TEXT = 20_000          # characters of one request
 MAX_COMMANDS = 30          # tool calls reported back
+QUEUE_SECONDS = 30         # how long a request waits for its turn before it is refused
 DEFAULT_LIMITS = {"request_usd": 0.5, "daily_usd": 10.0, "timeout_seconds": 600, "parallel": 2}
 OPENCODE = ("opencode", "run", "--format", "json")
+SESSION = re.compile(r"^ses_[A-Za-z0-9]{1,60}$")   # what OpenCode calls a session
+LOST = "Session not found"                         # what OpenCode prints for an id it does not have
 
 
 class Refused(Exception):
@@ -57,10 +66,23 @@ class Refused(Exception):
 class Runner:
     """Runs the agent for one request at a time per key, and keeps the books."""
 
-    def __init__(self, *, state: Path, workdir: Path, limits: dict | None = None,
-                 command: tuple[str, ...] = OPENCODE, env: dict | None = None):
-        self.state, self.workdir, self.command, self.env = Path(state), Path(workdir), tuple(command), env
+    def __init__(self, *, state: Path, workdir: Path | None = None, limits: dict | None = None,
+                 command: tuple[str, ...] = OPENCODE, control: tuple[str, ...] | None = None,
+                 queue_seconds: float = QUEUE_SECONDS):
+        """
+        Args:
+            state: the folder of the runner's own files.
+            workdir: where the agent is started; None when `command` goes there itself.
+            command: what starts the agent; `--session <id>` is appended.
+            control: the helper that ends the agent's processes when they belong to
+                another user: `control kill <process group>` and `control sweep`.
+                None: the agent is a child of the same user and is killed directly.
+            queue_seconds: how long a request waits for its turn.
+        """
+        self.state, self.workdir, self.command = Path(state), workdir, tuple(command)
+        self.control, self.queue_seconds = control, queue_seconds
         self.limits = {**DEFAULT_LIMITS, **(limits or {})}
+        self._running = 0                                    # requests the agent is working on
         self.state.mkdir(parents=True, exist_ok=True)
         self._books = threading.Lock()                       # guards the two files and _keys
         self._keys: dict[str, threading.Lock] = {}           # one request at a time per key
@@ -85,7 +107,7 @@ class Runner:
 
     def _record(self, key: str, session: str | None, cost: float) -> None:
         with self._books:
-            if session:
+            if session and SESSION.match(session):
                 sessions = self._read("sessions.json")
                 sessions[key] = session
                 self._write("sessions.json", sessions)
@@ -100,39 +122,91 @@ class Runner:
             raise Refused(400, f"the text must have 1 to {MAX_TEXT} characters")
         with self._books:
             lock = self._keys.setdefault(key, threading.Lock())
-        with lock, self._slots:
-            # Checked after waiting: the requests before this one may have spent the rest.
-            if self.spent_today() >= self.limits["daily_usd"]:
-                raise Refused(429, f"today's budget of ${self.limits['daily_usd']:.2f} is spent")
-            session = self._read("sessions.json").get(key)
-            started = time.monotonic()
+        # A request waits for its turn only briefly. The caller gives up after a time of
+        # its own, and a request that started after that would be paid for and its
+        # answer thrown away.
+        deadline = time.monotonic() + self.queue_seconds
+        if not lock.acquire(timeout=self.queue_seconds):
+            raise Refused(503, "the engineer is still working on the previous request of this conversation")
+        try:
+            if not self._slots.acquire(timeout=max(0.0, deadline - time.monotonic())):
+                raise Refused(503, "the engineer is busy with other conversations; try again in a few minutes")
+            try:
+                return self._answer(key, text)
+            finally:
+                self._slots.release()
+        finally:
+            lock.release()
+
+    def _answer(self, key: str, text: str) -> dict:
+        # Checked after waiting: the requests before this one may have spent the rest.
+        if self.spent_today() >= self.limits["daily_usd"]:
+            raise Refused(429, f"today's budget of ${self.limits['daily_usd']:.2f} is spent")
+        session = self._read("sessions.json").get(key)
+        if session and not SESSION.match(session):
+            session = None
+        started = time.monotonic()
+        with self._books:
+            self._running += 1
+        try:
             result = self._run(text, session)
-            if session and result["stopped"] == "error" and result["steps"] == 0:
-                # OpenCode no longer has that session (its data was lost): start anew
-                # rather than fail every later message of the thread.
+            if session and result.pop("lost"):
+                # OpenCode says it does not have that session (its data was lost): start
+                # anew rather than fail every later message of the thread. Any other
+                # error keeps the session: a model that is briefly unavailable must not
+                # cost a thread its history.
                 log.warning("session of %s cannot be continued, starting a new one", key)
                 result = self._run(text, None)
-            self._record(key, result["session"], result["cost_usd"])
-            log.info(json.dumps({"key": key, "seconds": round(time.monotonic() - started, 1),
-                                 "cost_usd": result["cost_usd"], "steps": result["steps"],
-                                 "commands": len(result["commands"]), "stopped": result["stopped"]}))
-            return result
+            result.pop("lost", None)
+        finally:
+            with self._books:
+                self._running -= 1
+                if self._running == 0 and self.control:
+                    # A command the agent started may have left the agent's process
+                    # group and outlived it. With nothing being answered, nothing of the
+                    # agent's user has a reason to run. Under the lock: the next request
+                    # counts itself in only after the sweep, so it is not swept away.
+                    subprocess.run([*self.control, "sweep"], stdin=subprocess.DEVNULL,
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+        self._record(key, result["session"], result["cost_usd"])
+        log.info(json.dumps({"key": key, "seconds": round(time.monotonic() - started, 1),
+                             "cost_usd": result["cost_usd"], "steps": result["steps"],
+                             "commands": len(result["commands"]), "stopped": result["stopped"]}))
+        return result
+
+    def _stop(self, process: subprocess.Popen) -> None:
+        """Ends the agent and what it started in its process group."""
+        if process.poll() is not None:
+            return
+        try:
+            if self.control:
+                # The agent runs as another user, whom the runner may not signal: the
+                # helper, run as that user, kills the group. sudo itself then ends.
+                subprocess.run([*self.control, "kill", str(process.pid)], stdin=subprocess.DEVNULL,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+            elif os.name == "posix":
+                os.killpg(process.pid, signal.SIGKILL)
+            else:
+                process.kill()
+        except OSError:
+            pass
 
     def _run(self, text: str, session: str | None) -> dict:
         command = [*self.command, *(["--session", session] if session else [])]
         # The text goes to standard input, never onto the command line: it comes from
         # outside and must not be read as an option.
         process = subprocess.Popen(
-            command, cwd=self.workdir, env=self.env, text=True, encoding="utf-8", errors="replace",
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            command, cwd=self.workdir, text=True, encoding="utf-8", errors="replace",
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             start_new_session=(os.name == "posix"))          # its own group: see _stop
         stopped: list[str] = []
-        timer = threading.Timer(self.limits["timeout_seconds"], lambda: (stopped.append("timeout"), _stop(process)))
+        timer = threading.Timer(self.limits["timeout_seconds"], lambda: (stopped.append("timeout"), self._stop(process)))
         timer.start()
+        lost = False                # OpenCode said it does not know the session
         answer: list[str] = []      # the text of the step being read
         said: list[str] = []        # the last text of any step, for a run that is stopped
         commands: list[str] = []
-        cost, steps, error, finished = 0.0, 0, None, False
+        cost, steps, error, finished, ended = 0.0, 0, None, False, None
         try:
             try:
                 process.stdin.write(text)
@@ -142,7 +216,10 @@ class Runner:
             for line in process.stdout:
                 try:
                     event = json.loads(line)
+                    if not isinstance(event, dict):
+                        continue
                 except ValueError:
+                    lost = lost or LOST in line          # errors come as plain text
                     continue
                 session = event.get("sessionID") or session
                 part = event.get("part") or {}
@@ -158,40 +235,29 @@ class Runner:
                 elif kind == "step_finish":
                     steps += 1
                     cost += float(part.get("cost") or 0)
-                    finished = part.get("reason") == "stop"
+                    ended = part.get("reason")
+                    finished = ended == "stop"
                     if cost > self.limits["request_usd"] and not finished:
                         stopped.append("cost")
-                        _stop(process)
+                        self._stop(process)
                 elif kind == "error":
                     error = str(((event.get("error") or {}).get("data") or {}).get("message")
                                 or (event.get("error") or {}).get("name") or "error")[:500]
             process.wait()
         finally:
             timer.cancel()
-            _stop(process)
+            self._stop(process)
         reason = stopped[0] if stopped else None if finished and not error else "error"
         if reason == "error" and not error:
-            error = f"the agent ended without an answer (exit code {process.returncode})"
+            error = f"the agent ended without an answer (last step: {ended}, exit code {process.returncode})"
         return {"answer": "\n\n".join(answer if finished else said).strip(), "session": session,
                 "cost_usd": round(cost, 6), "steps": steps, "commands": commands,
-                "stopped": reason, "error": error if reason == "error" else None}
+                "stopped": reason, "error": error if reason == "error" else None,
+                "lost": lost and steps == 0}
 
 
 def _today() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%d")
-
-
-def _stop(process: subprocess.Popen) -> None:
-    """Ends the agent and whatever it started (a shell command may still be running)."""
-    if process.poll() is not None:
-        return
-    try:
-        if os.name == "posix":
-            os.killpg(process.pid, signal.SIGKILL)
-        else:
-            process.kill()
-    except OSError:
-        pass
 
 
 # ------------------------------------------------------------------------ who calls
@@ -285,7 +351,7 @@ def handler(runner: Runner, callers) -> type[BaseHTTPRequestHandler]:
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s",
                         stream=sys.stdout)
-    state = Path(os.environ.get("RUNNER_STATE", Path.home() / "state"))
+    state = Path(os.environ.get("RUNNER_STATE", "/var/lib/workspace-runner"))
     try:
         limits = json.loads((state / "limits.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -294,7 +360,9 @@ def main() -> None:
     audience = os.environ.get("RUNNER_AUDIENCE", "workspace-runner")
     if not callers:
         sys.exit("RUNNER_CALLERS is empty: nobody could call the runner")
-    runner = Runner(state=state, workdir=Path(os.environ.get("RUNNER_WORKDIR", Path.home() / "repos")), limits=limits)
+    # RUNNER_AGENT is the helper that sudo lets this user run as the agent's user.
+    helper = tuple(os.environ.get("RUNNER_AGENT", "sudo -n -u agent /usr/local/bin/workspace-agent").split())
+    runner = Runner(state=state, limits=limits, command=(*helper, "run"), control=helper)
     port = int(os.environ.get("RUNNER_PORT", "8080"))
     log.info("serving on port %d for %s; limits %s", port, ", ".join(sorted(callers)), runner.limits)
     ThreadingHTTPServer(("0.0.0.0", port), handler(runner, GoogleCallers(audience, callers))).serve_forever()

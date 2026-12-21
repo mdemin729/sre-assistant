@@ -35,6 +35,8 @@ steps. It takes up to ten minutes and costs more than a specialist, so do not us
 what a specialist answers. Send a complete request: the engineer sees only what you
 send, but remembers the earlier requests of this conversation."""
 
+CONNECT_SECONDS = 10
+
 STOPPED = {
     "timeout": "The engineer was stopped because the request took too long; the answer may be incomplete.",
     "cost": "The engineer was stopped because the request reached its cost limit; the answer may be incomplete.",
@@ -88,7 +90,11 @@ def workspace_engineer(
         try:
             # Fetching the token is a blocking network call; keep the event loop free.
             token = await asyncio.to_thread(token_for, audience)
-            async with httpx.AsyncClient(timeout=timeout, transport=transport) as client:
+            # The long wait is for the answer only. A stopped VM does not refuse a
+            # connection, it never answers: without a short limit of its own, connecting
+            # would hang for as long as an answer may take.
+            limits = httpx.Timeout(timeout, connect=CONNECT_SECONDS)
+            async with httpx.AsyncClient(timeout=limits, transport=transport) as client:
                 response = await client.post(f"{base}/v1/sessions/{key}/messages", json={"text": request},
                                              headers={"Authorization": f"Bearer {token}"})
             body = response.json()

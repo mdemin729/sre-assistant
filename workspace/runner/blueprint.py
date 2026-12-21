@@ -7,6 +7,11 @@ What it does, in order:
   4. `maintenance` as the agent's user in ~/repos;
   5. `knowledge` into ~/repos/AGENTS.md.
 
+The agent may write only where it works: its clones, ~/scratch and OpenCode's own data.
+Its home, its configuration, rules, skills and the knowledge file belong to root, and
+the limits to the runner's folder, so a request cannot talk the agent into rewriting
+what every later session starts from.
+
 Only the standard library and PyYAML (python3-yaml from Debian). The checks of the file
 (`load`) are separate from the actions, so tests and the deploy script can validate a
 blueprint on any machine: `python blueprint.py check blueprint.yaml`.
@@ -29,7 +34,10 @@ import yaml
 USER = "agent"
 HOME = Path("/home") / USER
 REPOS = HOME / "repos"
-STATE = HOME / "state"
+WRITABLE = (".local", ".cache", "scratch")      # of the home, what the agent owns
+RUNNER_USER = "runner"
+RUNNER_STATE = Path("/var/lib/workspace-runner")  # the runner's books; not the agent's to write
+OLD_STATE = HOME / "state"                        # where they were before the two users were split
 OPENCODE = HOME / ".config" / "opencode"
 STAMP = Path("/var/lib/workspace/initialize.sha256")
 METADATA = "http://metadata.google.internal/computeMetadata/v1"
@@ -164,18 +172,46 @@ def apply(path: str, bundle: Path) -> None:
         STAMP.parent.mkdir(parents=True, exist_ok=True)
         STAMP.write_text(digest)
 
-    for folder in (REPOS, STATE, OPENCODE, HOME / "scratch"):
+    # The runner's books. Sessions and spending made before the two users were split
+    # are taken along once.
+    RUNNER_STATE.mkdir(parents=True, exist_ok=True)
+    for name in ("sessions.json", "spend.json"):
+        if (OLD_STATE / name).is_file() and not (RUNNER_STATE / name).exists():
+            shutil.copyfile(OLD_STATE / name, RUNNER_STATE / name)
+    (RUNNER_STATE / "limits.json").write_text(json.dumps(blueprint["limits"]))
+    run(["chown", "-R", f"{RUNNER_USER}:{RUNNER_USER}", str(RUNNER_STATE)])
+    run(["chmod", "700", str(RUNNER_STATE)])
+
+    # The home is rebuilt as a list of what may be there: OpenCode also reads rules,
+    # skills and configuration from other places in a home (~/.claude, ~/.agents, an
+    # opencode.json next to the clones), so whatever is not listed is removed.
+    names = {repository["name"] for repository in blueprint["repositories"]}
+    keep = {HOME: {".config", "repos", *WRITABLE}, HOME / ".config": {"opencode"}, REPOS: {"AGENTS.md", *names}}
+    for folder, kept in keep.items():
         folder.mkdir(parents=True, exist_ok=True)
+        for entry in folder.iterdir():
+            if entry.name not in kept:
+                print("removing", entry, flush=True)
+                shutil.rmtree(entry) if entry.is_dir() and not entry.is_symlink() else entry.unlink()
+    shutil.rmtree(OPENCODE, ignore_errors=True)              # a removed skill goes away
+    OPENCODE.mkdir()
     (OPENCODE / "opencode.json").write_text(json.dumps(opencode_config(blueprint), indent=2))
     shutil.copyfile(bundle / "home" / "AGENTS.md", OPENCODE / "AGENTS.md")
-    shutil.rmtree(OPENCODE / "skills", ignore_errors=True)   # a removed skill goes away
     shutil.copytree(bundle / "home" / "skills", OPENCODE / "skills")
     (REPOS / "AGENTS.md").write_text(knowledge_text(blueprint))
-    (STATE / "limits.json").write_text(json.dumps(blueprint["limits"]))
-    run(["chown", "-R", f"{USER}:{USER}", str(HOME)])
+    for path in (HOME, HOME / ".config", REPOS):
+        os.chown(path, 0, 0)
+        path.chmod(0o755)
+    run(["chown", "-R", "root:root", str(OPENCODE), str(REPOS / "AGENTS.md")])
+    run(["chmod", "-R", "a+rX,go-w", str(OPENCODE), str(REPOS / "AGENTS.md")])
+    for name in WRITABLE:
+        (HOME / name).mkdir(exist_ok=True)
+        run(["chown", "-R", f"{USER}:{USER}", str(HOME / name)])
 
     for repository in blueprint["repositories"]:
         target, env = REPOS / repository["name"], git_env(repository)
+        target.mkdir(exist_ok=True)                          # ~/repos itself is root's
+        run(["chown", "-R", f"{USER}:{USER}", str(target)])
         if not (target / ".git").exists():
             run(["git", "clone", repository["url"], str(target)], user=USER, env=env)
         else:

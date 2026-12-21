@@ -592,3 +592,15 @@ package and not run.
    429 from `getIamPolicy`; a minute later the same script passed.
 10. **The agent answered an English question in Russian** until `home/AGENTS.md` said
     "Answer in the language of the request". Why Russian was not found out.
+11. **An unknown session is reported as plain text.** `opencode run --session <id>`
+    for an id it does not have prints `Error: Session not found` and exits with 1,
+    without a JSON event. The runner starts a new session only on that text; any other
+    error (a model that is briefly unavailable) keeps the session of the thread.
+12. **OpenCode works with a configuration folder it cannot write.** On a developer's
+    machine it keeps `package.json` and `node_modules` in `~/.config/opencode`; on the VM
+    that folder, the home above it and `~/repos` belong to root, and `opencode run`
+    still answers (the boot self-test goes that way).
+13. **A run can end without an answer and without an error.** Asked to run seven
+    commands as a "permissions test", `gemini-3.5-flash` wrote what it was about to do
+    and the run ended with exit code 0 and no tool call. The runner reports that as an
+    error together with the text; the same commands as one `bash -c` line were run.

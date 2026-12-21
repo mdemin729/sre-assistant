@@ -68,7 +68,7 @@ done
 
 BUNDLE="$(mktemp)"
 trap 'rm -f "${BUNDLE}"' EXIT
-tar -czf "${BUNDLE}" -C "${WORKSPACE_DIR}" --exclude='__pycache__' blueprint.yaml home runner
+tar -czf "${BUNDLE}" -C "${WORKSPACE_DIR}" --exclude='__pycache__' blueprint.yaml home runner vm/workspace-agent
 gcloud storage cp "${BUNDLE}" "gs://${BUCKET}/bundle.tgz" --project="${PROJECT_ID}" --quiet
 echo ">> bundle uploaded to gs://${BUCKET}/bundle.tgz"
 
