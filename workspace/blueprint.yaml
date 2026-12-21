@@ -1,0 +1,53 @@
+# Blueprint of the agent workspace: what the virtual machine is made of.
+#
+# A small subset of the idea behind Devin's blueprints
+# (https://docs.devin.ai/onboard-devin/environment/blueprint-reference): the machine is
+# described here, in git, and built from this description, so a developer's setup can be
+# moved to it by editing files. Applied by runner/blueprint.py at every boot of the VM;
+# scripts/60-deploy-workspace.sh uploads a new version and reboots the VM.
+#
+# Next to this file, home/ is copied into the agent's home directory:
+#   home/AGENTS.md  -> ~/.config/opencode/AGENTS.md   rules for every session
+#   home/skills/    -> ~/.config/opencode/skills/     one folder with a SKILL.md per skill
+# A skill written for Claude Code (a folder with SKILL.md) works unchanged.
+
+agent:
+  # A model id as OpenCode names it: `opencode models google-vertex` lists them.
+  model: google-vertex/gemini-3.5-flash
+
+limits:
+  request_usd: 1.00       # one request is stopped when its model calls cost more
+  daily_usd: 10.00        # no new requests after this much in one UTC day
+  timeout_seconds: 600    # one request is stopped after this long
+  parallel: 2             # requests of different sessions answered at the same time
+
+# Cloned into ~/repos/<name>, and updated at every boot. A private repository names a
+# Secret Manager secret that holds a READ-ONLY access token:
+#   - url: https://github.com/acme/billing.git
+#     ref: main
+#     token_secret: github-token
+repositories:
+  - url: https://github.com/mdemin729/sre-assistant.git
+    ref: main
+
+# Runs as root when this text changes (and on a new machine): tools and system packages.
+initialize: |
+  apt-get install -y --no-install-recommends ripgrep jq
+
+# Runs as the agent's user in ~/repos at every boot, after the repositories are updated:
+# dependency installs and the like.
+maintenance: |
+  git -C sre-assistant log -1 --format='sre-assistant is at %h (%cs)'
+
+# Not executed: written into ~/repos/AGENTS.md, which the agent reads in every session.
+knowledge:
+  - name: what this workspace is
+    contents: |
+      You are the support engineer of a team. Requests come from a Slack bot; each Slack
+      thread is one session of yours. The repositories of the team are cloned under
+      ~/repos, one folder each.
+  - name: sre-assistant
+    contents: |
+      ~/repos/sre-assistant is a demo project: an SRE assistant on Google Cloud.
+      README.md has the overview, docs/ the findings, agent/README.md the component
+      library the Slack bot is built from.

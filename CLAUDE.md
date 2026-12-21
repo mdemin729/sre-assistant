@@ -20,6 +20,10 @@ LangChain, Langfuse, custom stores, etc.
 One library is allowed by name: `pydantic-settings`, for the layered settings of
 `agent/adk_components` (owner's decision, 2026-12-18).
 
+One tool is allowed by name: OpenCode, the coding agent inside the agent workspace
+(`workspace/`), with Gemini models through Vertex AI (owner's decision, 2026-12-21).
+The Python on that VM uses the standard library and PyYAML only.
+
 Exception: `oss/` is a second, deliberately different proof of concept (same scenario
 on an open-source, cloud-agnostic stack: Langflow, Langfuse, Grafana, LiteLLM). The
 "Google only" principle and rules 1, 4-8 do not apply inside `oss/`; rule 2 (no keys or

@@ -28,6 +28,12 @@ sessions:
 telemetry:
   traces: false
 
+# The agent workspace (workspace/README.md): a VM where a coding agent runs commands in
+# the team's repositories. With a url the coordinator gets the tool `ask_engineer`.
+# Empty here; the deployed Slack bot gets it from scripts/51-deploy-slack-bot.sh.
+workspace:
+  url:
+
 # The knowledge base of the repository assistant.
 repositories:
   adk-python:

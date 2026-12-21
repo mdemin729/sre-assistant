@@ -166,6 +166,16 @@ the spans come from Cloud Run, not from that instance (not checked).
 | 2 | Coordinator with the repository assistant and the BigQuery analyst | done: both kinds of questions answered in Slack |
 | 3 | Always-on deployment to Cloud Run | done: deployed, answers in Slack |
 
+## The engineer
+
+Where a workspace exists ([workspace/README.md](../../workspace/README.md);
+`scripts/51-deploy-slack-bot.sh` looks for it), the coordinator also has the tool
+`ask_engineer`: a coding agent on a VM that can run commands in clones of the
+repositories. The coordinator uses it for tasks that need work rather than a lookup. A
+Slack thread is one session of the engineer, under the same id as the bot's own session.
+The bot posts when the engineer has answered (up to ten minutes); there is no progress
+message in between.
+
 ## Known limits
 
 - The list of Slack events already handled is in memory: an event that Slack delivers a

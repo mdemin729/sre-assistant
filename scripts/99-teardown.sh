@@ -9,6 +9,8 @@
 #   * Slack bot on ADK: the Cloud Run service `slack-bot`, its two secrets (the Slack
 #     tokens), its service account with its role bindings, the custom role, and the
 #     session store `slack-bot-sessions` WITH ALL DIALOGUES OF THE BOT;
+#   * agent workspace (workspace/): the VM `workspace` WITH ALL SESSIONS OF THE CODING
+#     AGENT on its disk, its address, firewall rule, bundle bucket, service account;
 #   * low-code variant (lowcode/): the Cloud Run service `lowcode`, the Cloud SQL
 #     instance `lowcode-db` WITH ALL FLOWS, USERS AND CHAT HISTORY stored in it, the
 #     `lowcode-*` secrets, the Memory Bank instance `lowcode-memory` with its memories,
@@ -100,6 +102,12 @@ for service in web patient slack-bot lowcode; do
   try gcloud run services delete "${service}" --project="${PROJECT_ID}" --region="${REGION}" --quiet
 done
 
+step "Agent workspace: VM (its disk and the agent's sessions go with it), address, firewall rule, bucket"
+try gcloud compute instances delete workspace --zone="${REGION}-a" --project="${PROJECT_ID}" --quiet
+try gcloud compute addresses delete workspace-ip --region="${REGION}" --project="${PROJECT_ID}" --quiet
+try gcloud compute firewall-rules delete workspace-allow-runner --project="${PROJECT_ID}" --quiet
+try gcloud storage rm -r "gs://${PROJECT_ID}-workspace" --project="${PROJECT_ID}" --quiet
+
 step "Slack bot: the two Slack tokens in Secret Manager"
 for secret in slack-bot-app-token slack-bot-bot-token; do
   try gcloud secrets delete "${secret}" --project="${PROJECT_ID}" --quiet
@@ -153,12 +161,13 @@ unbind slack-bot "projects/${PROJECT_ID}/roles/geminiCaller" roles/bigquery.jobU
 try gcloud projects remove-iam-policy-binding "${PROJECT_ID}" \
   --member="serviceAccount:slack-bot@${PROJECT_ID}.iam.gserviceaccount.com" \
   --role="roles/aiplatform.sessionUser" --all --quiet >/dev/null
+unbind workspace-agent "projects/${PROJECT_ID}/roles/geminiCaller"
 unbind lowcode-langflow roles/aiplatform.user roles/bigquery.jobUser roles/cloudsql.client \
   roles/telemetry.writer roles/monitoring.metricWriter roles/logging.logWriter \
   roles/serviceusage.serviceUsageConsumer
 
 step "Service accounts"
-for sa in web-chat patient-invoker patient-run run-builder slack-bot lowcode-langflow; do
+for sa in web-chat patient-invoker patient-run run-builder slack-bot workspace-agent lowcode-langflow; do
   try gcloud iam service-accounts delete "${sa}@${PROJECT_ID}.iam.gserviceaccount.com" \
     --project="${PROJECT_ID}" --quiet
 done

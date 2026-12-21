@@ -93,6 +93,22 @@ gcloud projects add-iam-policy-binding "${PROJECT_ID}" --member="${MEMBER}" \
 echo ">> ${RUN_SA_EMAIL}: geminiCaller, bigquery.jobUser, telemetry.tracesWriter, secretAccessor on its two secrets,"
 echo "   aiplatform.sessionUser on sessions owned by 'slack-...' (store ${SESSION_STORE_ID})"
 
+# The agent workspace (scripts/60-deploy-workspace.sh), when there is one: the bot gets
+# the tool `ask_engineer`. The workspace has no entry from the internet, so the bot's
+# outbound traffic to private addresses goes into the project's network (Direct VPC
+# egress); everything else (Slack, Google APIs, git hosts) leaves as before.
+ENV_VARS="GOOGLE_GENAI_USE_ENTERPRISE=true,GOOGLE_CLOUD_PROJECT=${PROJECT_ID},GOOGLE_CLOUD_LOCATION=${REGION},FLOW_SESSIONS__STORE=agent_platform,FLOW_SESSIONS__AGENT_ENGINE=${SESSION_STORE_ID},FLOW_TELEMETRY__TRACES=true"
+WORKSPACE_IP="$(gcloud compute addresses describe workspace-ip --region="${REGION}" --project="${PROJECT_ID}" \
+  --format='value(address)' 2>/dev/null | tr -d '\r' || true)"
+if [[ -n "${WORKSPACE_IP}" ]]; then
+  NETWORK_FLAGS=(--network=default --subnet=default --vpc-egress=private-ranges-only)
+  ENV_VARS+=",FLOW_WORKSPACE__URL=http://${WORKSPACE_IP}:8080"
+  echo ">> workspace at ${WORKSPACE_IP}: the bot gets the tool ask_engineer"
+else
+  NETWORK_FLAGS=(--clear-network)
+  echo ">> no workspace in this project: the bot runs without the tool ask_engineer"
+fi
+
 gcloud run deploy "${SERVICE}" \
   --project="${PROJECT_ID}" --region="${REGION}" \
   --source="${SCRIPT_DIR}/../agent" \
@@ -101,7 +117,8 @@ gcloud run deploy "${SERVICE}" \
   --no-allow-unauthenticated --ingress=internal \
   --cpu=1 --memory=1Gi \
   --min-instances=1 --max-instances=1 --no-cpu-throttling \
-  --set-env-vars="GOOGLE_GENAI_USE_ENTERPRISE=true,GOOGLE_CLOUD_PROJECT=${PROJECT_ID},GOOGLE_CLOUD_LOCATION=${REGION},FLOW_SESSIONS__STORE=agent_platform,FLOW_SESSIONS__AGENT_ENGINE=${SESSION_STORE_ID},FLOW_TELEMETRY__TRACES=true" \
+  --set-env-vars="${ENV_VARS}" \
+  "${NETWORK_FLAGS[@]}" \
   --clear-secrets \
   --quiet
 

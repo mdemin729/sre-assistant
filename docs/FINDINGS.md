@@ -555,3 +555,40 @@ package and not run.
 5. **An idle Langflow was not idle.** The low-code service (scale to zero) ran for
    days because an open editor tab polled it every minute; see `lowcode/README.md`.
 
+## Agent workspace: OpenCode with Gemini on a VM (docs read and probes on 2026-12-21, opencode-ai 1.19.6)
+
+1. **The documentation describes a version that is not published.** opencode.ai/docs
+   describes "V2" (`permissions` as a list of rules, `update`, `steps`), while the
+   `latest` tag of the npm package `opencode-ai` is 1.19.6 with the older format
+   (`permission` as a map, `autoupdate`). The workspace pins 1.19.6 and was written
+   against what that version does (`opencode run --help` and probes), not the docs.
+2. **`opencode run` reads standard input.** Without `< /dev/null` or a piped request it
+   waits for ever. The runner uses that: the request goes in on standard input, so no
+   text from outside is ever a command-line argument.
+3. **The JSON events carry the cost.** `--format json` prints one event per line;
+   `step_finish` has `cost` in dollars and a `reason` (`stop` on the last step). The
+   runner adds the costs up and enforces the limits of the blueprint with them.
+4. **OpenCode's own step limit fails with Gemini.** With `agent.build.steps` set,
+   OpenCode asks for a summary on the last step with a request that ends in a model
+   turn; Vertex AI answers 400 "Requests ending with a model turn are not supported".
+   So the limit is the runner's: time and cost per request.
+5. **`gemini-3.5-flash-lite` once wrote a tool call as text** (`[tool_call: bash for
+   'echo ...']`) instead of making it; `gemini-3.5-flash` did not in the same check. The
+   blueprint names `gemini-3.5-flash` (five times the input price).
+6. **Application Default Credentials work from the metadata server.** The provider
+   `google-vertex` needs `GOOGLE_CLOUD_PROJECT` and, for these models,
+   `GOOGLE_CLOUD_LOCATION=global`; on the VM the attached service account with the single
+   permission `aiplatform.endpoints.predict` is enough.
+7. **Checking a private service as another identity.** The owner's account may not mint
+   an ID token for `slack-bot@` (`IAM_PERMISSION_DENIED` on impersonation), and granting
+   that only for a test was not worth it. A one-off Cloud Run job with the bot's image,
+   account and network did the check instead (`workspace/README.md`).
+8. **The scripts take the project from the active gcloud configuration**, and on this
+   machine that had become another project: the first run of
+   `scripts/60-deploy-workspace.sh` created the workspace there. It was deleted again
+   (the custom role `geminiCaller` stays in that project, soft-deletable). Name the
+   project: `PROJECT_ID=sre-agent-517521 scripts/...`.
+9. **IAM policy reads are rate-limited.** Running two deploy scripts back to back got
+   429 from `getIamPolicy`; a minute later the same script passed.
+10. **The agent answered an English question in Russian** until `home/AGENTS.md` said
+    "Answer in the language of the request". Why Russian was not found out.

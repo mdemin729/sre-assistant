@@ -136,6 +136,15 @@ class TelemetrySettings(_Section):
     traces: bool = False
 
 
+class WorkspaceSettings(_Section):
+    # Where the workspace runner listens (adk_components.workspace_engineer), e.g.
+    # http://10.128.0.2:8080. Empty: the agent has no engineer to hand tasks to.
+    url: str | None = None
+    audience: str = "workspace-runner"
+    # A little more than the runner's own limit (workspace/blueprint.yaml, limits).
+    timeout_seconds: int = Field(default=660, gt=0)
+
+
 class Settings(BaseSettings):
     """The settings the components of this library need. A flow with settings of its
     own subclasses this and adds fields; they are layered the same way."""
@@ -150,6 +159,7 @@ class Settings(BaseSettings):
     bigquery: BigQuerySettings | None = None
     sessions: SessionSettings = SessionSettings()
     telemetry: TelemetrySettings = TelemetrySettings()
+    workspace: WorkspaceSettings = WorkspaceSettings()
 
     # The folder that holds config/: relative paths in the settings start there.
     _base_dir: Path = PrivateAttr(default_factory=Path.cwd)

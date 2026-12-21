@@ -304,6 +304,7 @@ usually splits like this: *how to reach a system* (host, secrets) is a connectio
 | `git` | `cache_dir`, `allow_http` |
 | `bigquery` | `dataset`, `about` |
 | `sessions` | `store` (`memory`, `sqlite`, `agent_platform`), `path` (sqlite file), `agent_engine` (instance id or resource name), `ttl_days` (agent_platform; 30) |
+| `workspace` | `url` of the workspace runner (empty: no `ask_engineer` tool), `audience`, `timeout_seconds` |
 | `telemetry` | `traces`: send the agents' steps to Cloud Trace (`export_traces_to_cloud`). Off by default; on in the deployed Slack bot |
 
 ### Sessions — where dialogues are kept
@@ -490,6 +491,23 @@ not in the spans; it is in the session's events.
 
 Needs `roles/telemetry.tracesWriter`. Agents in Agent Runtime get the same from the
 deploy flag `--otel_to_cloud` and need none of this.
+
+### `workspace_engineer` — a tool that hands a task to the coding agent in the workspace
+
+```python
+coordinator(specialists=[...], tools=[workspace_engineer("http://10.128.0.2:8080")],
+            extra_instruction=adk_components.workspace.INSTRUCTION)
+```
+
+The workspace ([workspace/README.md](../workspace/README.md)) is a VM where a coding
+agent runs commands in clones of the team's repositories. The tool `ask_engineer(request)`
+sends it a task and returns `answer` and the `commands` that were run. The id of the ADK
+session the tool is called in is the key of the engineer's session, so the engineer
+remembers the earlier tasks of the same conversation; that is why the tool goes on the
+outermost agent and not on a specialist called through `AgentTool`. The caller is
+identified by a Google ID token of its service account, so the tool works in deployed
+agents and not from a laptop. Set `workspace.url` in the settings to switch it on;
+`slack_assistant` adds the tool only then.
 
 ### `gemini` — the model
 
@@ -864,6 +882,7 @@ Checked on 2026-12-17 and 2026-12-18 with google-adk 2.16.1.
 | Slack bot with a picture: upload, image inside the message, both fallbacks | pass against a fake Slack (`tests/sessions/test_sessions.py`). In Slack on 2026-12-20: five answers with one or three charts each were posted with image blocks and no fallback was logged (read from the bot's log; the owner asked the questions) |
 | Trace export from a process of our own (`export_traces_to_cloud`, run on a laptop, 2026-12-20) | pass: one trace of 14 spans in Cloud Trace for one question, coordinator -> analyst -> BigQuery tools, session id on the outer spans |
 | Trace export from the deployed Slack bot (revision `slack-bot-00014-knm`, a chart question in Slack, 2026-12-20) | pass: one trace of 19 spans as service `slack-bot`: coordinator -> `data_analyst` -> BigQuery tools -> `chart_maker`; the Slack thread's session id is on the outer spans. At start ADK logs a traceback about `resourcemanager_v3` (project number lookup); the export works without it |
+| Agent workspace (`workspace_engineer` -> runner -> OpenCode on the VM, 2026-12-21) | pass, from a Cloud Run job with the bot's image, account and network: a question about the code answered with the right file and line in 13 s for 0.03 USD, and the next question of the same session answered from memory. Not yet asked from Slack itself |
 | `tests/gitlab/test.sh` configured from `tests/gitlab/config`; `--secret-manager` as a profile that repoints the connection | pass, both |
 
 Not verified: a real second profile for `agent/config` (there is one environment);
